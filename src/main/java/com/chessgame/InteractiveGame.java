@@ -570,24 +570,23 @@ public final class InteractiveGame implements GameObserver {
      * 現在の盤面を代数記法の座標ラベル付きでコンソールに出力する。
      */
     private void displayBoard() {
-        System.out.println("\n  a b c d e f g h");
-        System.out.println("  ───────────────────");
+        // 1マスは「空白 + 2文字」の3文字。見出しと罫線もこの幅に合わせる
+        String files = "    a  b  c  d  e  f  g  h";
+        String border = "  " + "─".repeat(27);
+        System.out.println("\n" + files);
+        System.out.println(border);
 
         for (int row = 0; row < 8; row++) {
             System.out.print((8 - row) + " │");
             for (int col = 0; col < 8; col++) {
                 Position pos = Position.of(row, col);
                 var piece = game.getBoard().getPieceAt(pos);
-                if (piece == null) {
-                    System.out.print(" . ");
-                } else {
-                    System.out.print(" " + piece + " ");
-                }
+                System.out.print(" " + (piece == null ? ". " : piece.toString()));
             }
-            System.out.println("│ " + (8 - row));
+            System.out.println(" │ " + (8 - row));
         }
-        System.out.println("  ───────────────────");
-        System.out.println("  a b c d e f g h\n");
+        System.out.println(border);
+        System.out.println(files + "\n");
     }
 
     /**
