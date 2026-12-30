@@ -32,8 +32,9 @@ dependency-reduced-pom.xml
 *.zip
 *.tar.gz
 
-# IDE - VS Code
-.vscode/
+# IDE - VS Code（ビルド成果物を Java 拡張の取り込み・監視から外す settings.json だけは共有する）
+.vscode/*
+!.vscode/settings.json
 
 # IDE - IntelliJ IDEA
 .idea/
