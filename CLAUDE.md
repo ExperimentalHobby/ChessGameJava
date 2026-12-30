@@ -124,6 +124,7 @@ py -m unittest discover -s ai -p "test_*.py"  # Python テスト全実行
      ./mvnw.cmd checkstyle:check
      ./mvnw.cmd compile test-compile pmd:check   # PMD は型解決に target/classes が必要
      ruff check ai                               # ai/ を変更した場合
+     bandit -r ai -x "*/test_*.py"               # ai/ を変更した場合
      ```
 
 3. **テストが全てパスしていること** — `mvnw.cmd test` で全テストが成功すること
