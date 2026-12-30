@@ -36,6 +36,10 @@ public class PgnCodec {
 
     // タグ値は PGN 標準どおり \" と \\ のエスケープを含みうる（(?:[^"\\]|\\.)* がそれを1文字ずつ消費する）
     private static final Pattern PGN_TAG_PATTERN = Pattern.compile("\\[(\\w+)\\s+\"((?:[^\"\\\\]|\\\\.)*)\"\\]");
+    // ヘッダのタグの前後に置かれうるもの（BOM・空白・; と % の行・{} コメント）
+    // 選択肢を * で繰り返すと長さに比例してスタックを消費するため、1区切りずつ読み飛ばす
+    private static final Pattern PGN_HEADER_FILLER_PATTERN =
+        Pattern.compile("[\\uFEFF\\s]+|[;%][^\\n]*|\\{[^}]*\\}");
     private static final DateTimeFormatter PGN_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy.MM.dd");
     private static final String UNKNOWN_DATE = "????.??.??";
     private static final Pattern MOVE_NUMBER_TOKEN_PATTERN = Pattern.compile("^\\d+\\.+$");
@@ -124,13 +128,22 @@ public class PgnCodec {
      * @return タグの値、見つからなければ null
      */
     public static String extractTag(String pgn, String tagName) {
-        Matcher matcher = PGN_TAG_PATTERN.matcher(pgn);
-        while (matcher.find()) {
-            if (matcher.group(1).equals(tagName)) {
-                return unescapeTagValue(matcher.group(2));
+        // 指し手のコメントにタグ風の文字列があっても拾わないよう、先頭のヘッダ部分だけを読む
+        Matcher filler = PGN_HEADER_FILLER_PATTERN.matcher(pgn);
+        Matcher tag = PGN_TAG_PATTERN.matcher(pgn);
+        int position = 0;
+        while (true) {
+            while (filler.region(position, pgn.length()).lookingAt()) {
+                position = filler.end();
             }
+            if (!tag.region(position, pgn.length()).lookingAt()) {
+                return null;
+            }
+            if (tag.group(1).equals(tagName)) {
+                return unescapeTagValue(tag.group(2));
+            }
+            position = tag.end();
         }
-        return null;
     }
 
     /**
