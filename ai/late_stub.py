@@ -9,6 +9,7 @@ import time
 
 
 def main():
+    """入力を読み切り、思考時間を少し過ぎてから固定の手を返す。"""
     sys.stdin.read()
     time.sleep(1.3)
     print("a7a6")

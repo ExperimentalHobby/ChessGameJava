@@ -247,7 +247,10 @@ class IterativeDeepeningTest(unittest.TestCase):
 
 
 class DeadlineFallbackTest(unittest.TestCase):
+    """締切に間に合わない場合の応答を固定する。"""
+
     def test_returns_a_move_even_if_first_depth_misses_deadline(self):
+        """深さ1が打ち切られても、合法手を返す。"""
         # 空行を返すと Java 側は別の Python コマンドで探索をやり直してしまう
         with mock.patch("engine._search_root", side_effect=engine._SearchTimeout):
             move = engine.best_move(engine.STARTPOS, 3, timeout_seconds=1)

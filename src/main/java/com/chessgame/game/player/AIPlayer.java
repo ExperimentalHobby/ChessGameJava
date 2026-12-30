@@ -222,12 +222,16 @@ public class AIPlayer extends Player {
         }
 
         long timeout = engineTimeoutFor(game);
-        long remaining = game.hasTimeControl() ? game.getRemainingMillis(getColor()) : Long.MAX_VALUE;
-        long processTimeout = processTimeoutMillis(timeout, remaining);
         String requestJson = "{\"difficulty\":4,\"depth\":" + engineDepthFor(game)
             + ",\"timeout\":" + timeout
             + ",\"fen\":\"" + buildFen(game) + "\"}";
         for (String pythonCommand : pythonCommands()) {
+            // 前の候補が失敗するまでに持ち時間が減るため、待ち時間の上限は試行のたびに計算し直す
+            long remaining = game.hasTimeControl() ? game.getRemainingMillis(getColor()) : Long.MAX_VALUE;
+            long processTimeout = processTimeoutMillis(timeout, remaining);
+            if (processTimeout == 0) {
+                break;
+            }
             PythonRun run = runPython(pythonCommand, scriptPath, requestJson, processTimeout);
             if (run.timedOut()) {
                 break;
