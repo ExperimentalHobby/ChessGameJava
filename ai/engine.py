@@ -739,7 +739,8 @@ def best_move(fen, depth, timeout_seconds=None):
     deadline = (time.monotonic() + timeout_seconds * 0.9) if timeout_seconds else None
     tt = {}
     moves.sort(key=lambda m: _order_key(state, m), reverse=True)
-    best_uci = None
+    # 深さ1すら締切に間に合わない場合に備え、手順序付けで先頭の手を初期値にする
+    best_uci = move_to_uci(moves[0])
 
     for current_depth in range(1, depth + 1):
         ctx = SearchContext(tt, deadline)

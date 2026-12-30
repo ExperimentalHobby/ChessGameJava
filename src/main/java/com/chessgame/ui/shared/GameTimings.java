@@ -30,4 +30,15 @@ public final class GameTimings {
 
     private GameTimings() {
     }
+
+    /**
+     * AI が手の選択を始めるまでの遅延を返す。遅延は AI の持ち時間から引かれるため、
+     * 持ち時間ルールのある対局では遅延させない。
+     *
+     * @param hasTimeControl 持ち時間ルールの有無
+     * @return 遅延（ミリ秒）
+     */
+    public static int aiMoveDelayMs(boolean hasTimeControl) {
+        return hasTimeControl ? 0 : AI_MOVE_DELAY_MS;
+    }
 }

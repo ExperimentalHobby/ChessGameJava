@@ -246,6 +246,15 @@ class IterativeDeepeningTest(unittest.TestCase):
         self.assertEqual(call_count["n"], 1)
 
 
+class DeadlineFallbackTest(unittest.TestCase):
+    def test_returns_a_move_even_if_first_depth_misses_deadline(self):
+        # 空行を返すと Java 側は別の Python コマンドで探索をやり直してしまう
+        with mock.patch("engine._search_root", side_effect=engine._SearchTimeout):
+            move = engine.best_move(engine.STARTPOS, 3, timeout_seconds=1)
+
+        self.assertIn(move, engine.legal_moves_uci(engine.STARTPOS))
+
+
 class SearchTest(unittest.TestCase):
     def test_finds_mate_in_one(self):
         # バックランクメイト: Ra1-a8# が唯一の詰み

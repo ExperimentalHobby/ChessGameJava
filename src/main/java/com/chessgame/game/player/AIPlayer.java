@@ -62,7 +62,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>{@code chess.ai.script} — AI スクリプトのパス（既定: jar の隣の {@code ai/chess_ai.py}、
  *       無ければ作業ディレクトリ基準の {@code ai/chess_ai.py}）</li>
  *   <li>{@code chess.ai.depth} — 難易度4の探索深さ（既定 3。持ち時間ルールのある対局では時間予算で決まる）</li>
- *   <li>{@code chess.ai.timeout} — 難易度4の実行タイムアウト秒（既定 20。持ち時間ルールのある対局では思考時間の上限）</li>
+ *   <li>{@code chess.ai.timeout} — 難易度4の思考時間秒（既定 20。持ち時間ルールのある対局では上限。応答はこれに起動の余裕を足した時間まで待つ）</li>
  * </ul>
  */
 public class AIPlayer extends Player {
@@ -77,6 +77,10 @@ public class AIPlayer extends Player {
     private static final int MAX_ENGINE_DEPTH = 10;
     /** 持ち時間ルールがある対局で、今回の思考に使う AI の残り時間の割合。 */
     private static final double THINK_TIME_FRACTION = 0.03;
+    /** 思考時間とは別に、Python の起動・import と応答の受け渡しに見込む余裕（ミリ秒）。 */
+    private static final long PROCESS_STARTUP_MARGIN_MILLIS = 2_000;
+    /** 打ち切り後に Java 側の手を指せるよう、持ち時間に残しておく時間（ミリ秒）。 */
+    private static final long FALLBACK_RESERVE_MILLIS = 200;
 
     /**
      * 標準出力の1行目読み取りを別スレッドで実行するためのプール。
@@ -173,6 +177,9 @@ public class AIPlayer extends Player {
         }
 
         if (difficulty == 4) {
+            if (availableMoves.size() == 1) {
+                return availableMoves.get(0);
+            }
             Move engineMove = trySelectWithEngine(game, availableMoves);
             if (engineMove != null) {
                 return engineMove;
@@ -215,11 +222,13 @@ public class AIPlayer extends Player {
         }
 
         long timeout = engineTimeoutFor(game);
+        long remaining = game.hasTimeControl() ? game.getRemainingMillis(getColor()) : Long.MAX_VALUE;
+        long processTimeout = processTimeoutMillis(timeout, remaining);
         String requestJson = "{\"difficulty\":4,\"depth\":" + engineDepthFor(game)
             + ",\"timeout\":" + timeout
             + ",\"fen\":\"" + buildFen(game) + "\"}";
         for (String pythonCommand : pythonCommands()) {
-            PythonRun run = runPython(pythonCommand, scriptPath, requestJson, timeout);
+            PythonRun run = runPython(pythonCommand, scriptPath, requestJson, processTimeout);
             if (run.timedOut()) {
                 break;
             }
@@ -249,6 +258,19 @@ public class AIPlayer extends Player {
         }
         long budgetSeconds = Math.round(game.getRemainingMillis(getColor()) * THINK_TIME_FRACTION / 1000.0);
         return Math.max(1, Math.min(maxSeconds, budgetSeconds));
+    }
+
+    /**
+     * Python プロセスの応答を待つ上限を返す。思考時間（Python 側の締切の基準）と同じ値にすると
+     * 起動時間のぶんだけ超過して打ち切られるため余裕を足す。ただし持ち時間は超えないようにする。
+     *
+     * @param thinkSeconds    エンジンに渡す思考時間（秒）
+     * @param remainingMillis AI の残り時間（ミリ秒）。時間管理が無ければ {@link Long#MAX_VALUE}
+     * @return 待ち時間の上限（ミリ秒）
+     */
+    static long processTimeoutMillis(long thinkSeconds, long remainingMillis) {
+        long wanted = TimeUnit.SECONDS.toMillis(thinkSeconds) + PROCESS_STARTUP_MARGIN_MILLIS;
+        return Math.max(0, Math.min(wanted, remainingMillis - FALLBACK_RESERVE_MILLIS));
     }
 
     /**
@@ -350,17 +372,17 @@ public class AIPlayer extends Player {
      * 起動失敗・タイムアウト・非ゼロ終了の場合は出力なし（{@link PythonRun#output()} が null）で返し、
      * タイムアウトで打ち切った場合は {@link PythonRun#timedOut()} が true になる。
      *
-     * <p>標準出力の読み取りは別スレッドで行い、{@code timeoutSeconds} 全体（読み取り＋
+     * <p>標準出力の読み取りは別スレッドで行い、{@code timeoutMillis} 全体（読み取り＋
      * プロセス終了待ち）に期限を掛ける。1行も出力せずに固まるスクリプトに対しても、
      * 呼び出し元スレッドが無期限にブロックされないようにするため（Issue #167）。</p>
      *
      * @param pythonCommand  Python 実行コマンド
      * @param scriptPath     スクリプトのパス
      * @param requestJson    stdin に渡す JSON
-     * @param timeoutSeconds 実行タイムアウト（秒）
+     * @param timeoutMillis  実行タイムアウト（ミリ秒）
      * @return 実行結果
      */
-    PythonRun runPython(String pythonCommand, String scriptPath, String requestJson, long timeoutSeconds) {
+    PythonRun runPython(String pythonCommand, String scriptPath, String requestJson, long timeoutMillis) {
         Process process = null;
         Future<String> readTask = null;
         try {
@@ -376,10 +398,10 @@ public class AIPlayer extends Player {
             Process startedProcess = process;
             readTask = PYTHON_READ_EXECUTOR.submit(() -> readFirstLine(startedProcess));
 
-            long deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
+            long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
             String output;
             try {
-                output = readTask.get(timeoutSeconds, TimeUnit.SECONDS);
+                output = readTask.get(timeoutMillis, TimeUnit.MILLISECONDS);
             } catch (TimeoutException e) {
                 process.destroyForcibly();
                 logPythonFallbackOnce("Python プロセスの応答読み取りがタイムアウトしました: " + pythonCommand, e);
@@ -387,7 +409,7 @@ public class AIPlayer extends Player {
             }
 
             // 読み取りに要した時間を差し引いた残り期限でプロセス終了を待つ（合計待ち時間を
-            // timeoutSeconds に収めるため）。既に期限を過ぎていれば即時判定のみ行う。
+            // timeoutMillis に収めるため）。既に期限を過ぎていれば即時判定のみ行う。
             long remainingNanos = deadlineNanos - System.nanoTime();
             boolean exited = remainingNanos > 0
                 ? process.waitFor(remainingNanos, TimeUnit.NANOSECONDS)

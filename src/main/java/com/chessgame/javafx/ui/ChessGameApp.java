@@ -178,7 +178,7 @@ public class ChessGameApp extends Application implements GameObserver {
     }
 
     /**
-     * {@link GameTimings#AI_MOVE_DELAY_MS} 後に AI の手の選択（バックグラウンド実行）を開始する。
+     * {@link GameTimings#aiMoveDelayMs} の遅延後に AI の手の選択（バックグラウンド実行）を開始する。
      * AI の番でない場合は何もしない。
      */
     private void scheduleAIMove() {
@@ -198,7 +198,7 @@ public class ChessGameApp extends Application implements GameObserver {
         // 選択結果が古い盤面向けになり不整合を起こすため、手番の間ずっと塞ぐ）
         controlPanel.setUndoDisabled(true);
 
-        aiDelay = new PauseTransition(Duration.millis(GameTimings.AI_MOVE_DELAY_MS));
+        aiDelay = new PauseTransition(Duration.millis(GameTimings.aiMoveDelayMs(game.hasTimeControl())));
         aiDelay.setOnFinished(e -> startAiTask());
         aiDelay.play();
     }

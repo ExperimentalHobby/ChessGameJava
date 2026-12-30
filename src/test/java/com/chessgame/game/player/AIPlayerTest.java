@@ -142,7 +142,7 @@ public class AIPlayerTest {
 
         @Override
         AIPlayer.PythonRun runPython(String pythonCommand, String scriptPath, String requestJson,
-                                     long timeoutSeconds) {
+                                     long timeoutMillis) {
             attempted.add(pythonCommand);
             return results.get(pythonCommand);
         }
@@ -714,5 +714,45 @@ public class AIPlayerTest {
             Move.promotion(from, to, PieceType.BISHOP),
             Move.promotion(from, to, PieceType.KNIGHT)
         );
+    }
+
+    /** Issue #339: 思考時間と同じ上限で打ち切ると、Python の起動時間ぶんだけ超過してしまう。 */
+    @Test
+    public void testProcessTimeoutAllowsStartupMarginOverThinkTime() {
+        assertThat(AIPlayer.processTimeoutMillis(1, Long.MAX_VALUE)).isEqualTo(3_000);
+    }
+
+    @Test
+    public void testProcessTimeoutDoesNotExceedRemainingTime() {
+        assertThat(AIPlayer.processTimeoutMillis(1, 2_000)).isEqualTo(1_800);
+        assertThat(AIPlayer.processTimeoutMillis(1, 100)).isZero();
+    }
+
+    /** Issue #339: 思考時間を少し超えて返った手も、打ち切らずに採用する。 */
+    @Test
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    public void testAcceptsMoveReturnedSlightlyAfterThinkTime() {
+        System.setProperty("chess.ai.script", "ai/late_stub.py");
+        System.setProperty("chess.ai.timeout", "1");
+        playMovesToOfferBlackACapture();
+
+        Move move = new AIPlayer("AI", Color.BLACK, 4).selectMove(game);
+
+        assertThat(move.getFrom()).isEqualTo(Position.of("a7"));
+        assertThat(move.getTo()).isEqualTo(Position.of("a6"));
+    }
+
+    /** Issue #339: 指せる手が1つなら探索しても結果は変わらないため、時間を使わない。 */
+    @Test
+    public void testDoesNotLaunchPythonWhenOnlyOneLegalMove() {
+        ChessGame forced = ChessGame.fromFen("7k/8/8/8/8/8/1q6/K7 w - - 0 1",
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"));
+        ScriptedPythonAi ai = new ScriptedPythonAi(4, List.of("py"),
+            java.util.Map.of("py", AIPlayer.PythonRun.FAILED));
+
+        Move move = ai.selectMove(forced);
+
+        assertThat(move.getTo()).isEqualTo(Position.of("b2"));
+        assertThat(ai.attempted).isEmpty();
     }
 }

@@ -395,8 +395,8 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
         // 選択結果が古い盤面向けになり不整合を起こすため、手番の間ずっと塞ぐ）
         controlPanel.setUndoEnabled(false);
 
-        // GameTimings.AI_MOVE_DELAY_MS の遅延で AI の手の選択を開始する
-        aiTimer = new Timer(GameTimings.AI_MOVE_DELAY_MS, e -> startAiWorker());
+        // GameTimings.aiMoveDelayMs の遅延で AI の手の選択を開始する
+        aiTimer = new Timer(GameTimings.aiMoveDelayMs(game.hasTimeControl()), e -> startAiWorker());
         aiTimer.setRepeats(false); // 1回だけ発火する（連続実行を防ぐ）
         aiTimer.start();
     }
