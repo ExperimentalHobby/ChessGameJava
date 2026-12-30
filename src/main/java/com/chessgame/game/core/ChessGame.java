@@ -290,7 +290,7 @@ public class ChessGame {
 
         PgnReplayer.replay(game, pgn);
         game.clock.reset(game.gameState);
-        PgnReplayer.applyResult(game, PgnCodec.extractResult(pgn));
+        PgnReplayer.applyResult(game, PgnCodec.extractResult(pgn), PgnCodec.extractTag(pgn, "Termination"));
 
         return game;
     }
@@ -305,6 +305,18 @@ public class ChessGame {
         if (status == GameState.GameStatus.FIFTY_MOVE_RULE
                 || status == GameState.GameStatus.THREEFOLD_REPETITION) {
             gameState.setGameStatus(GameState.GameStatus.IN_PROGRESS);
+        }
+    }
+
+    /**
+     * 読み込んだ棋譜の時間切れ引き分けを復元する。他の書き出し元の棋譜でも同じタグは使われうるため、
+     * 時間切れ引き分けが成り立つ局面（手番でない側がキングのみ）に限る。
+     */
+    void restoreTimeoutDraw() {
+        reopenClaimableDraw();
+        Color opponent = gameState.getOpponentColor();
+        if (!gameState.isGameOver() && drawDetector.hasOnlyKing(gameState.getBoard(), opponent)) {
+            gameState.setGameStatus(GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL);
         }
     }
 

@@ -1174,6 +1174,31 @@ public class ChessGameTest {
     }
 
     @Test
+    public void testTimeoutDrawSurvivesPgnRoundTrip() {
+        ChessGame timedGame = expiredGameFrom("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
+        assertThat(timedGame.checkTimeout()).isTrue();
+
+        ChessGame loaded = ChessGame.fromPgn(timedGame.toPgn(),
+            Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"));
+
+        assertThat(loaded.getGameStatus())
+            .isEqualTo(GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL);
+        assertThat(loaded.toPgn()).contains("[Result \"1/2-1/2\"]");
+    }
+
+    @Test
+    public void testDrawResultWithoutTimeForfeitTagStaysInProgress() {
+        // 合意の引き分けなど、時間切れ以外の 1/2-1/2 は時間切れ扱いにしない
+        String pgn = "[SetUp \"1\"]\n[FEN \"4k3/8/8/8/8/8/8/3QK3 w - - 0 1\"]\n"
+            + "[Result \"1/2-1/2\"]\n\n1/2-1/2\n";
+
+        ChessGame loaded = ChessGame.fromPgn(pgn,
+            Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"));
+
+        assertThat(loaded.getGameStatus()).isEqualTo(GameState.GameStatus.IN_PROGRESS);
+    }
+
+    @Test
     public void testUndoRejectedAfterTimeoutDraw() {
         long[] fakeNow = {1_000_000L};
         ChessGame timedGame = ChessGame.fromFen("4k3/8/8/8/8/8/8/3QK3 w - - 0 1",

@@ -32,6 +32,9 @@ import java.util.List;
  */
 final class PgnReplayer {
 
+    // 結果が 1/2-1/2 だけでは合意の引き分けと区別できないため、時間切れはこのタグで残す
+    private static final String TIME_FORFEIT = "time forfeit";
+
     private PgnReplayer() {
     }
 
@@ -88,8 +91,10 @@ final class PgnReplayer {
     static String export(ChessGame game, Player white, Player black, String startingFen, String movetext) {
         Color current = game.getCurrentPlayer().getColor();
         String result = PgnCodec.resultTag(game.isGameOver(), game.getGameStatus(), current);
+        String termination = game.getGameStatus() == GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL
+            ? TIME_FORFEIT : null;
         return PgnCodec.encode(white.getName(), black.getName(),
-            result, startingFen, movetext, LocalDate.now());
+            result, startingFen, movetext, LocalDate.now(), termination);
     }
 
     /**
@@ -117,12 +122,18 @@ final class PgnReplayer {
      * PGN の結果（{@code 1-0}/{@code 0-1}）を、手順を再生した後の対局に反映する。手順の最後で
      * まだ決着していない（千日手・50手の申告制の引き分け状態を含む）のに結果が勝敗なら、
      * 投了による終局として復元する。投了と時間切れは PGN の結果値からは区別できないため投了とする。
-     * 合意引き分け（{@code 1/2-1/2}）に相当する終局状態は無いので対象外。詰み等で既に終局していれば何もしない。
+     * {@code 1/2-1/2} は時間切れ引き分けのタグがある場合だけ復元する（合意引き分けに相当する終局状態は無い）。
+     * 詰み等で既に終局していれば何もしない。
      *
      * @param game   手順を再生した後の対局
-     * @param result PGN の結果
+     * @param result      PGN の結果
+     * @param termination {@code [Termination]} タグの値。無ければ null
      */
-    static void applyResult(ChessGame game, String result) {
+    static void applyResult(ChessGame game, String result, String termination) {
+        if ("1/2-1/2".equals(result) && TIME_FORFEIT.equals(termination)) {
+            game.restoreTimeoutDraw();
+            return;
+        }
         Color loser = "1-0".equals(result) ? Color.BLACK : "0-1".equals(result) ? Color.WHITE : null;
         if (loser == null) {
             return;

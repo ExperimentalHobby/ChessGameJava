@@ -47,7 +47,7 @@ class PgnReplayerTest {
     void winningResultIsRestoredAsResignation() {
         ChessGame game = newGame();
 
-        PgnReplayer.applyResult(game, "1-0");
+        PgnReplayer.applyResult(game, "1-0", null);
 
         assertThat(game.getGameStatus()).isEqualTo(GameState.GameStatus.BLACK_RESIGNED);
     }
