@@ -541,7 +541,9 @@ public final class InteractiveGame implements GameObserver {
         }
 
         game.makeMove(aiMove);
-        System.out.println("\n➜ AI Move: " + aiMove.getFrom().toAlgebraic() + aiMove.getTo().toAlgebraic());
+        // SAN は指す前の局面が必要なので、棋譜全体を作ってその末尾を使う
+        String movetext = game.getSanMovetext();
+        System.out.println("\n➜ AI Move: " + movetext.substring(movetext.lastIndexOf(' ') + 1));
         displayBoard();
     }
 
@@ -599,7 +601,7 @@ public final class InteractiveGame implements GameObserver {
         }
 
         System.out.println("\nMove History:");
-        System.out.println(game.getMoveHistory().getNotationString());
+        System.out.println(game.getSanMovetext());
     }
 
     /**
