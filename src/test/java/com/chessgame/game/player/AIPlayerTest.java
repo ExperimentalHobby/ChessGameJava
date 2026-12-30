@@ -5,6 +5,7 @@ import com.chessgame.board.model.Position;
 import com.chessgame.move.model.Move;
 import com.chessgame.piece.model.PieceType;
 import com.chessgame.game.core.ChessGame;
+import com.chessgame.gamestate.model.TimeControl;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -142,7 +143,7 @@ public class AIPlayerTest {
 
         @Override
         AIPlayer.PythonRun runPython(String pythonCommand, String scriptPath, String requestJson,
-                                     long timeoutSeconds) {
+                                     long timeoutMillis) {
             attempted.add(pythonCommand);
             return results.get(pythonCommand);
         }
@@ -518,7 +519,7 @@ public class AIPlayerTest {
 
     private static ChessGame timedGame(long initialMillis) {
         return new ChessGame(Player.human(Color.WHITE, "You"), new AIPlayer("AI", Color.BLACK, 4),
-            new com.chessgame.gamestate.model.TimeControl(initialMillis, 0L));
+            new TimeControl(initialMillis, 0L));
     }
 
     @Test
@@ -714,5 +715,82 @@ public class AIPlayerTest {
             Move.promotion(from, to, PieceType.BISHOP),
             Move.promotion(from, to, PieceType.KNIGHT)
         );
+    }
+
+    /** Issue #339: 思考時間と同じ上限で打ち切ると、Python の起動時間ぶんだけ超過してしまう。 */
+    @Test
+    public void testProcessTimeoutAllowsStartupMarginOverThinkTime() {
+        assertThat(AIPlayer.processTimeoutMillis(1, Long.MAX_VALUE)).isEqualTo(3_000);
+    }
+
+    /** 残り時間から退避用の時間を引いた値が上限になり、残りが少なければ待たない。 */
+    @Test
+    public void testProcessTimeoutDoesNotExceedRemainingTime() {
+        assertThat(AIPlayer.processTimeoutMillis(1, 2_000)).isEqualTo(1_800);
+        assertThat(AIPlayer.processTimeoutMillis(1, 100)).isZero();
+    }
+
+    /** Issue #339: 思考時間を少し超えて返った手も、打ち切らずに採用する。 */
+    @Test
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    public void testAcceptsMoveReturnedSlightlyAfterThinkTime() {
+        AIPlayer probe = new AIPlayer("AI", Color.BLACK, 4);
+        assumeTrue(probe.pythonCommands().stream().anyMatch(
+            c -> probe.runPython(c, "ai/invalid_bestmove_stub.py", "{}", 10_000).output() != null),
+            "Python が使えない環境では検証できない");
+        System.setProperty("chess.ai.script", "ai/late_stub.py");
+        System.setProperty("chess.ai.timeout", "1");
+        playMovesToOfferBlackACapture();
+
+        Move move = new AIPlayer("AI", Color.BLACK, 4).selectMove(game);
+
+        assertThat(move.getFrom()).isEqualTo(Position.of("a7"));
+        assertThat(move.getTo()).isEqualTo(Position.of("a6"));
+    }
+
+    /** Issue #339: 指せる手が1つなら探索しても結果は変わらないため、時間を使わない。 */
+    @Test
+    public void testDoesNotLaunchPythonWhenOnlyOneLegalMove() {
+        ChessGame forced = ChessGame.fromFen("7k/8/8/8/8/8/1q6/K7 w - - 0 1",
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"));
+        ScriptedPythonAi ai = new ScriptedPythonAi(4, List.of("py"),
+            java.util.Map.of("py", AIPlayer.PythonRun.FAILED));
+
+        Move move = ai.selectMove(forced);
+
+        assertThat(move.getTo()).isEqualTo(Position.of("b2"));
+        assertThat(ai.attempted).isEmpty();
+    }
+
+    /** 起動に失敗して次の候補を試すときは、それまでに経過した時間を差し引いた上限で待つ。 */
+    @Test
+    public void testRecalculatesProcessTimeoutForEachPythonCommand() {
+        ChessGame timed = ChessGame.fromFen("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"),
+            new TimeControl(2_000, 0));
+        List<Long> timeouts = new ArrayList<>();
+        AIPlayer ai = new AIPlayer("AI", Color.WHITE, 4) {
+            @Override
+            List<String> pythonCommands() {
+                return List.of("py", "python3");
+            }
+
+            @Override
+            PythonRun runPython(String pythonCommand, String scriptPath, String requestJson,
+                                long timeoutMillis) {
+                timeouts.add(timeoutMillis);
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return PythonRun.FAILED;
+            }
+        };
+
+        ai.selectMove(timed);
+
+        assertThat(timeouts).hasSize(2);
+        assertThat(timeouts.get(1)).isLessThanOrEqualTo(timeouts.get(0) - 400);
     }
 }

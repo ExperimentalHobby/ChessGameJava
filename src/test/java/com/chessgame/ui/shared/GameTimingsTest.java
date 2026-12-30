@@ -35,4 +35,11 @@ class GameTimingsTest {
     void testClockTickIsTwoHundredMillis() {
         assertThat(GameTimings.CLOCK_TICK_MS).isEqualTo(200);
     }
+
+    /** Issue #339: 待ち時間は AI の持ち時間から引かれるため、時間管理のある対局では待たない。 */
+    @Test
+    void aiMoveDelayIsSkippedOnlyWithTimeControl() {
+        assertThat(GameTimings.aiMoveDelayMs(true)).isZero();
+        assertThat(GameTimings.aiMoveDelayMs(false)).isEqualTo(GameTimings.AI_MOVE_DELAY_MS);
+    }
 }
