@@ -1199,6 +1199,17 @@ public class ChessGameTest {
     }
 
     @Test
+    public void testTimeForfeitTagKeepsRepetitionDrawWhenOpponentHasMoreThanKing() {
+        String pgn = "[Result \"1/2-1/2\"]\n[Termination \"time forfeit\"]\n\n"
+            + "1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 1/2-1/2\n";
+
+        ChessGame loaded = ChessGame.fromPgn(pgn,
+            Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"));
+
+        assertThat(loaded.getGameStatus()).isEqualTo(GameState.GameStatus.THREEFOLD_REPETITION);
+    }
+
+    @Test
     public void testUndoRejectedAfterTimeoutDraw() {
         long[] fakeNow = {1_000_000L};
         ChessGame timedGame = ChessGame.fromFen("4k3/8/8/8/8/8/8/3QK3 w - - 0 1",

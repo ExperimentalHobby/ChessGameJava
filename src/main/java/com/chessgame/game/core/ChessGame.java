@@ -313,9 +313,12 @@ public class ChessGame {
      * 時間切れ引き分けが成り立つ局面（手番でない側がキングのみ）に限る。
      */
     void restoreTimeoutDraw() {
+        // 復元できない場合に千日手などの終局状態を失わないよう、局面の条件を先に確かめる
+        if (!drawDetector.hasOnlyKing(gameState.getBoard(), gameState.getOpponentColor())) {
+            return;
+        }
         reopenClaimableDraw();
-        Color opponent = gameState.getOpponentColor();
-        if (!gameState.isGameOver() && drawDetector.hasOnlyKing(gameState.getBoard(), opponent)) {
+        if (!gameState.isGameOver()) {
             gameState.setGameStatus(GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL);
         }
     }
