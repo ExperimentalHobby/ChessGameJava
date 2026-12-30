@@ -18,7 +18,14 @@ if /i "%1"=="--swing"  set TARGET=swing
 echo Target: %TARGET%
 echo.
 
-if not exist target\classes mkdir target\classes
+REM Output folders are recreated on every build so that classes and JARs left over from
+REM earlier builds never end up in the package.
+if exist target\classes rd /s /q target\classes 2>nul
+if exist target\classes (
+    echo   FAILED ^(target\classes is locked - close running Java processes and retry^)
+    exit /b 1
+)
+mkdir target\classes
 
 REM Step 1: Main sources (Swing only, JavaFX uses Maven)
 echo [1/2] Compiling main sources...
@@ -89,6 +96,12 @@ if !errorlevel! neq 0 (
     exit /b 1
 )
 echo   [2b] Collecting JavaFX JARs...
+REM Two versions of the same module in $APPDIR stop the JVM at startup.
+if exist target\javafx-libs rd /s /q target\javafx-libs 2>nul
+if exist target\javafx-libs (
+    echo   FAILED ^(target\javafx-libs is locked - close programs using it and retry^)
+    exit /b 1
+)
 call "%PROJECT_DIR%mvnw.cmd" dependency:copy-dependencies -q -DincludeGroupIds=org.openjfx -DoutputDirectory=target\javafx-libs
 if !errorlevel! neq 0 (
     echo   FAILED ^(dependency copy failed^)
@@ -100,11 +113,15 @@ if exist bin\ChessGameFX (
     echo   FAILED ^(bin\ChessGameFX is locked - close ChessGameFX.exe and retry^)
     exit /b 1
 )
-if not exist target\javafx-input mkdir target\javafx-input
+if exist target\javafx-input rd /s /q target\javafx-input 2>nul
+if exist target\javafx-input (
+    echo   FAILED ^(target\javafx-input is locked - close programs using it and retry^)
+    exit /b 1
+)
+mkdir target\javafx-input
 copy /y target\javafx-libs\*.jar target\javafx-input\ >nul
 jar --create --file target\javafx-input\ChessGameFX.jar -C target\classes .
 REM AIPlayer looks for ai\chess_ai.py next to the jar (tests and stubs are not bundled)
-if exist target\javafx-input\ai rd /s /q target\javafx-input\ai
 mkdir target\javafx-input\ai
 copy /y ai\*.py target\javafx-input\ai\ >nul
 del /q target\javafx-input\ai\test_*.py target\javafx-input\ai\*_stub.py
