@@ -58,6 +58,15 @@ class PgnLoaderTest {
     }
 
     @Test
+    void readsTagsAfterVeryLongLeadingBlankLinesAndComments() {
+        String filler = " \n".repeat(50_000) + "{c}\n".repeat(50_000);
+
+        PgnLoader.Result result = PgnLoader.load(filler + "[White \"Alice\"]\n\n1. e4 *");
+
+        assertThat(result.game().toPgn()).contains("[White \"Alice\"]");
+    }
+
+    @Test
     void reportsInvalidPgnWithItsReason() {
         PgnLoader.Result result = PgnLoader.load("1. Qh8 *");
 
