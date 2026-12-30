@@ -24,6 +24,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -149,6 +150,25 @@ class InteractiveGameTest {
         runWithInput("0\nload " + source + "\nsave " + resaved + "\nquit\n");
 
         assertThat(Files.readString(resaved)).contains("[White \"Alice\"]").contains("[Black \"Bob\"]");
+    }
+
+    @Test
+    void boardRanksHaveEqualWidthAndLineUpWithFileHeader() {
+        runWithInput("0\nboard\nquit\n");
+
+        List<String> lines = capturedOutput.toString(StandardCharsets.UTF_8).lines().toList();
+        String header = lines.stream().filter(line -> line.trim().startsWith("a ")).findFirst().orElseThrow();
+        List<String> ranks = lines.stream().filter(line -> line.matches("[1-8] │.*")).limit(8).toList();
+
+        assertThat(ranks).hasSize(8);
+        assertThat(ranks).extracting(String::length).containsOnly(ranks.get(0).length());
+        for (String rank : ranks) {
+            for (char file = 'a'; file <= 'h'; file++) {
+                int column = header.indexOf(file);
+                assertThat(rank.charAt(column - 1)).as("%s の %c 列の直前", rank, file).isIn(' ', '│');
+                assertThat(rank.charAt(column)).as("%s の %c 列", rank, file).isIn('W', 'B', '.');
+            }
+        }
     }
 
     @Test
