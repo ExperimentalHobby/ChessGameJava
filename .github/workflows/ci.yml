@@ -97,9 +97,25 @@ jobs:
         shell: cmd
         run: call build.bat
 
+      # CI は毎回まっさらな状態でビルドするため、前回の残骸を同梱する不具合は古いファイルを置かないと検出できない
+      - name: Seed stale build outputs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force target\javafx-libs, target\javafx-input, target\classes | Out-Null
+          New-Item -ItemType File -Force target\javafx-libs\stale-libs.jar, target\javafx-input\stale-input.jar, target\classes\Stale.class | Out-Null
+
       - name: Build JavaFX (build.bat --javafx, exe パッケージングまで)
         shell: cmd
         run: call build.bat --javafx
+
+      - name: Verify no stale files are packaged
+        shell: pwsh
+        run: |
+          $jars = Get-ChildItem bin\ChessGameFX\app -Filter 'stale-*.jar'
+          if ($jars) { throw "古い JAR が同梱されている: $($jars.Name -join ', ')" }
+          $entries = jar --list --file bin\ChessGameFX\app\ChessGameFX.jar
+          if ($entries -contains 'Stale.class') { throw '古い .class が JAR に含まれている' }
+          if ($entries -notcontains 'com/chessgame/javafx/ui/FXLauncher.class') { throw 'JavaFX のクラスが JAR に無い' }
 
       - name: Python AI tests
         run: python -m unittest discover -s ai -p "test_*.py" -v
