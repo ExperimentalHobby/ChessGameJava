@@ -145,6 +145,10 @@ public final class StatusPanel extends JPanel {
                 statusText = "黒が時間切れ！ WHITE の勝ち！";
                 statusLabel.setForeground(WIN_COLOR);
                 break;
+            case TIMEOUT_VS_INSUFFICIENT_MATERIAL:
+                statusText = "時間切れ（相手はキングのみ）により引き分け！";
+                statusLabel.setForeground(Color.BLUE);
+                break;
             default:
                 statusText = playerName + " の番";
                 statusLabel.setForeground(Color.BLACK);

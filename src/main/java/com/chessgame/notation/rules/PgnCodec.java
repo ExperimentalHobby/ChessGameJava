@@ -236,7 +236,7 @@ public class PgnCodec {
         if (status == GameState.GameStatus.BLACK_TIMEOUT) {
             return "1-0";
         }
-        // ステールメイト・50手ルール・千日手・戦力不足はいずれも引き分け
+        // ステールメイト・50手ルール・千日手・戦力不足（時間切れ時を含む）はいずれも引き分け
         return "1/2-1/2";
     }
 }

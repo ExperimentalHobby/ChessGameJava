@@ -654,6 +654,10 @@ public final class InteractiveGame implements GameObserver {
                 result1 = "TIME OUT!";
                 result2 = "Black ran out of time. White wins!";
                 break;
+            case TIMEOUT_VS_INSUFFICIENT_MATERIAL:
+                result1 = "DRAW!";
+                result2 = "Time out, but the opponent has only a king.";
+                break;
             default:
                 break;
         }
@@ -721,6 +725,9 @@ public final class InteractiveGame implements GameObserver {
                 break;
             case BLACK_TIMEOUT:
                 System.out.println("♟ TIME OUT! (Black)");
+                break;
+            case TIMEOUT_VS_INSUFFICIENT_MATERIAL:
+                System.out.println("♟ DRAW! (Time out vs lone king)");
                 break;
             case IN_PROGRESS:
             case CHECK:

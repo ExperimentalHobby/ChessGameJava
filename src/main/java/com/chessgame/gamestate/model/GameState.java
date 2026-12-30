@@ -66,7 +66,9 @@ public class GameState {
         /** 白の持ち時間切れ。 */
         WHITE_TIMEOUT,
         /** 黒の持ち時間切れ。 */
-        BLACK_TIMEOUT
+        BLACK_TIMEOUT,
+        /** 持ち時間切れだが、相手がキングのみで詰ませられないため引き分け。 */
+        TIMEOUT_VS_INSUFFICIENT_MATERIAL
     }
 
     /**
@@ -339,7 +341,8 @@ public class GameState {
                gameStatus == GameStatus.WHITE_RESIGNED ||
                gameStatus == GameStatus.BLACK_RESIGNED ||
                gameStatus == GameStatus.WHITE_TIMEOUT ||
-               gameStatus == GameStatus.BLACK_TIMEOUT;
+               gameStatus == GameStatus.BLACK_TIMEOUT ||
+               gameStatus == GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL;
     }
 
     /**

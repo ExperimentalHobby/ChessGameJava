@@ -206,7 +206,13 @@ public class ChessGame {
      * @throws IllegalArgumentException FEN の構造または局面（キングの数・王手の整合性）が不正な場合
      */
     public static ChessGame fromFen(String fen, Player whitePlayer, Player blackPlayer, TimeControl timeControl) {
-        ChessGame game = new ChessGame(whitePlayer, blackPlayer, timeControl);
+        return fromFen(fen, whitePlayer, blackPlayer, timeControl, System::currentTimeMillis);
+    }
+
+    // 任意の局面の時間切れを、実時刻に依存せずテストするための経路
+    static ChessGame fromFen(String fen, Player whitePlayer, Player blackPlayer, TimeControl timeControl,
+                             LongSupplier nowMillis) {
+        ChessGame game = new ChessGame(whitePlayer, blackPlayer, timeControl, nowMillis);
         game.startingFen = fen;
         FenCodec.ParsedFen parsed = StartingPosition.applyTo(game.gameState, fen);
         StartingPosition.validate(parsed);
@@ -732,7 +738,8 @@ public class ChessGame {
         return status == GameState.GameStatus.WHITE_RESIGNED
             || status == GameState.GameStatus.BLACK_RESIGNED
             || status == GameState.GameStatus.WHITE_TIMEOUT
-            || status == GameState.GameStatus.BLACK_TIMEOUT;
+            || status == GameState.GameStatus.BLACK_TIMEOUT
+            || status == GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL;
     }
 
     /**
@@ -832,12 +839,20 @@ public class ChessGame {
             return false;
         }
 
-        GameState.GameStatus status = (currentColor == Color.WHITE)
-            ? GameState.GameStatus.WHITE_TIMEOUT
-            : GameState.GameStatus.BLACK_TIMEOUT;
+        Color opponent = currentColor.opposite();
+        // FIDE 6.9: 相手がどう指しても詰ませられない局面の時間切れは引き分け
+        boolean isDraw = drawDetector.hasOnlyKing(gameState.getBoard(), opponent);
+        GameState.GameStatus status;
+        if (isDraw) {
+            status = GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL;
+        } else if (currentColor == Color.WHITE) {
+            status = GameState.GameStatus.WHITE_TIMEOUT;
+        } else {
+            status = GameState.GameStatus.BLACK_TIMEOUT;
+        }
         gameState.setGameStatus(status);
         notifyGameStateChanged(status);
-        notifyGameOver(currentColor.opposite());
+        notifyGameOver(isDraw ? null : opponent);
         return true;
     }
 

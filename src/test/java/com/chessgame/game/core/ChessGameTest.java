@@ -1130,6 +1130,65 @@ public class ChessGameTest {
         assertThat(timedGame.getGameStatus()).isEqualTo(GameState.GameStatus.WHITE_TIMEOUT);
     }
 
+    /** FEN の局面から開始し、手番側が持ち時間を使い切った直後の対局を作る。 */
+    private static ChessGame expiredGameFrom(String fen) {
+        long[] fakeNow = {1_000_000L};
+        ChessGame timedGame = ChessGame.fromFen(fen,
+            Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"),
+            new TimeControl(180_000L, 0L), () -> fakeNow[0]);
+        fakeNow[0] += 200_000L;
+        return timedGame;
+    }
+
+    @Test
+    public void testTimeoutIsDrawWhenOpponentHasOnlyKing() {
+        // 白番(Q+K)が時間切れ。黒はキングのみで白を詰ませられない
+        ChessGame timedGame = expiredGameFrom("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
+
+        assertThat(timedGame.checkTimeout()).isTrue();
+
+        assertThat(timedGame.getGameStatus())
+            .isEqualTo(GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL);
+        assertThat(timedGame.isGameOver()).isTrue();
+    }
+
+    @Test
+    public void testBlackTimeoutIsDrawWhenWhiteHasOnlyKing() {
+        ChessGame timedGame = expiredGameFrom("3qk3/8/8/8/8/8/8/4K3 b - - 0 1");
+
+        assertThat(timedGame.checkTimeout()).isTrue();
+
+        assertThat(timedGame.getGameStatus())
+            .isEqualTo(GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL);
+        assertThat(timedGame.toPgn()).contains("[Result \"1/2-1/2\"]");
+    }
+
+    @Test
+    public void testTimeoutStillLosesWhenOpponentHasAnyPiece() {
+        // ナイト1枚でも協力すれば詰みがありうる(K+N 対 K+P)ため、負けのまま
+        ChessGame timedGame = expiredGameFrom("4k1n1/8/8/8/8/8/4P3/4K3 w - - 0 1");
+
+        assertThat(timedGame.checkTimeout()).isTrue();
+
+        assertThat(timedGame.getGameStatus()).isEqualTo(GameState.GameStatus.WHITE_TIMEOUT);
+    }
+
+    @Test
+    public void testUndoRejectedAfterTimeoutDraw() {
+        long[] fakeNow = {1_000_000L};
+        ChessGame timedGame = ChessGame.fromFen("4k3/8/8/8/8/8/8/3QK3 w - - 0 1",
+            Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"),
+            new TimeControl(180_000L, 0L), () -> fakeNow[0]);
+        assertThat(timedGame.makeMove(Position.of("d1"), Position.of("d2"))).isTrue();
+        assertThat(timedGame.makeMove(Position.of("e8"), Position.of("f7"))).isTrue();
+        fakeNow[0] += 200_000L;
+        assertThat(timedGame.checkTimeout()).isTrue();
+
+        assertThat(timedGame.undo()).isFalse();
+        assertThat(timedGame.getGameStatus())
+            .isEqualTo(GameState.GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL);
+    }
+
     @Test
     public void testCheckTimeoutReturnsFalseWhenTimeRemainsOrUnlimited() {
         long[] fakeNow = {1_000_000L};

@@ -278,6 +278,7 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
             case BLACK_RESIGNED:
             case WHITE_TIMEOUT:
             case BLACK_TIMEOUT:
+            case TIMEOUT_VS_INSUFFICIENT_MATERIAL:
                 controlPanel.setUndoEnabled(false);
                 controlPanel.setResignEnabled(false);
                 break;
@@ -321,6 +322,7 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
             case FIFTY_MOVE_RULE -> "引き分け（50手ルール）！";
             case THREEFOLD_REPETITION -> "引き分け（同一局面3回）！";
             case INSUFFICIENT_MATERIAL -> "引き分け（戦力不足）！";
+            case TIMEOUT_VS_INSUFFICIENT_MATERIAL -> "引き分け（時間切れ・相手はキングのみ）！";
             default -> "引き分け（ステールメイト）！";
         };
     }
