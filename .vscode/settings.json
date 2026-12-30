@@ -1,0 +1,22 @@
+{
+  "java.project.sourcePaths": [
+    "src/main/java",
+    "src/test/java"
+  ],
+  "java.project.referencedLibraries": [
+    "lib/**/*.jar"
+  ],
+  "files.watcherExclude": {
+    "**/dist/**": true,
+    "**/.mvn/bin/**": true,
+    "**/target/**": true
+  },
+  "files.exclude": {
+    "**/.mvn/bin": true
+  },
+  "java.import.exclusions": [
+    "**/dist/**",
+    "**/.mvn/bin/**",
+    "**/target/**"
+  ]
+}
