@@ -49,6 +49,15 @@ class PgnLoaderTest {
     }
 
     @Test
+    void ignoresTagLikeTextInsideMoveComments() {
+        PgnLoader.Result result = PgnLoader.load(
+            "1. e4 { [White \"Comment\"] [FEN \"4k3/8/8/8/8/8/8/4K3 w - - 0 1\"] } *");
+
+        assertThat(result.isLoaded()).isTrue();
+        assertThat(result.game().toPgn()).contains("[White \"White\"]").doesNotContain("[FEN ");
+    }
+
+    @Test
     void reportsInvalidPgnWithItsReason() {
         PgnLoader.Result result = PgnLoader.load("1. Qh8 *");
 
