@@ -141,6 +141,17 @@ class InteractiveGameTest {
     }
 
     @Test
+    void loadThenSaveKeepsPlayerNames(@TempDir Path tempDir) throws IOException {
+        Path source = tempDir.resolve("source.pgn");
+        Path resaved = tempDir.resolve("resaved.pgn");
+        Files.writeString(source, "[White \"Alice\"]\n[Black \"Bob\"]\n\n1. e4 *");
+
+        runWithInput("0\nload " + source + "\nsave " + resaved + "\nquit\n");
+
+        assertThat(Files.readString(resaved)).contains("[White \"Alice\"]").contains("[Black \"Bob\"]");
+    }
+
+    @Test
     void loadCommandWithNonexistentFileShowsErrorAndKeepsCurrentGame(@TempDir Path tempDir) {
         Path missingFile = tempDir.resolve("does-not-exist.pgn");
 

@@ -25,6 +25,7 @@ import com.chessgame.gamestate.model.GameState;
 import com.chessgame.board.model.Position;
 import com.chessgame.move.model.Move;
 import com.chessgame.piece.model.PieceType;
+import com.chessgame.ui.shared.PgnLoader;
 import com.chessgame.ui.shared.PgnPaths;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -470,9 +471,7 @@ public final class InteractiveGame implements GameObserver {
         }
 
         try {
-            Player whitePlayer = Player.human(Color.WHITE, "White Player");
-            Player blackPlayer = Player.human(Color.BLACK, "Black Player");
-            ChessGame loaded = ChessGame.fromPgn(pgn, whitePlayer, blackPlayer);
+            ChessGame loaded = PgnLoader.restore(pgn, "White Player", "Black Player");
             game.removeObserver(this);
             game = loaded;
             game.addObserver(this);

@@ -1,5 +1,6 @@
 package com.chessgame.ui.shared;
 
+import com.chessgame.game.core.ChessGame;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +18,34 @@ class PgnLoaderTest {
         assertThat(result.errorMessage()).isNull();
         assertThat(result.game().getMoveHistory().size()).isEqualTo(3);
         assertThat(result.game().getBlackPlayer().isAI()).isFalse();
+    }
+
+    @Test
+    void restoresPlayerNamesFromTags() {
+        PgnLoader.Result result = PgnLoader.load("[White \"Alice\"]\n[Black \"Bob\"]\n\n1. e4 *");
+
+        assertThat(result.game().toPgn()).contains("[White \"Alice\"]").contains("[Black \"Bob\"]");
+    }
+
+    @Test
+    void usesDefaultNamesWhenTagsAreMissingBlankOrUnknown() {
+        for (String pgn : new String[] {
+            "1. e4 *",
+            "[White \"\"]\n[Black \" \"]\n\n1. e4 *",
+            "[White \"?\"]\n[Black \"?\"]\n\n1. e4 *"}) {
+            PgnLoader.Result result = PgnLoader.load(pgn);
+
+            assertThat(result.game().toPgn()).contains("[White \"White\"]").contains("[Black \"Black\"]");
+        }
+    }
+
+    @Test
+    void keepsNamesWithQuotesAndBackslashesThroughRoundTrip() {
+        String saved = ChessGame.createTwoPlayerGame("A \"Ace\" B", "C\\D").toPgn();
+
+        String resaved = PgnLoader.load(saved).game().toPgn();
+
+        assertThat(resaved).contains("[White \"A \\\"Ace\\\" B\"]").contains("[Black \"C\\\\D\"]");
     }
 
     @Test

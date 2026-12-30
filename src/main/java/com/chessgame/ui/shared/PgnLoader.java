@@ -19,6 +19,7 @@ package com.chessgame.ui.shared;
 import com.chessgame.game.core.ChessGame;
 import com.chessgame.game.player.Player;
 import com.chessgame.model.Color;
+import com.chessgame.notation.rules.PgnCodec;
 
 /**
  * PGN 文字列から対局を読み込み、失敗を利用者向けのメッセージにまとめる。Swing版・JavaFX版の
@@ -53,6 +54,28 @@ public final class PgnLoader {
     }
 
     /**
+     * PGN を人間 vs 人間の対局として復元する。プレイヤー名は {@code [White]}/{@code [Black]} タグから取り、
+     * タグが無い・空・{@code ?}（不明を表す PGN の表記）の場合は指定した既定名にする。
+     * 失敗の扱いは呼び出し側に任せる（画面とコンソールでメッセージの言語が異なるため）。
+     *
+     * @param pgn              読み込む PGN 文字列
+     * @param defaultWhiteName 白の既定名
+     * @param defaultBlackName 黒の既定名
+     * @return 復元した対局
+     * @throws IllegalArgumentException 手順を再生できない場合
+     */
+    public static ChessGame restore(String pgn, String defaultWhiteName, String defaultBlackName) {
+        return ChessGame.fromPgn(pgn,
+            Player.human(Color.WHITE, playerName(pgn, "White", defaultWhiteName)),
+            Player.human(Color.BLACK, playerName(pgn, "Black", defaultBlackName)));
+    }
+
+    private static String playerName(String pgn, String tagName, String defaultName) {
+        String name = PgnCodec.extractTag(pgn, tagName);
+        return (name == null || name.isBlank() || "?".equals(name)) ? defaultName : name;
+    }
+
+    /**
      * PGN を人間 vs 人間の対局として読み込む。PGN には難易度・AI の情報が保存されないため、
      * 元が AI 対戦でも常に人間 vs 人間として復元する。
      *
@@ -61,9 +84,7 @@ public final class PgnLoader {
      */
     public static Result load(String pgn) {
         try {
-            ChessGame loaded = ChessGame.fromPgn(pgn,
-                Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"));
-            return new Result(loaded, null);
+            return new Result(restore(pgn, "White", "Black"), null);
         } catch (IllegalArgumentException e) {
             return new Result(null, "不正なPGN形式です: " + e.getMessage());
         } catch (RuntimeException e) {
