@@ -33,7 +33,6 @@ import com.chessgame.game.player.Player;
 import com.chessgame.game.observer.GameObserver;
 import com.chessgame.notation.rules.FenCodec;
 import com.chessgame.notation.rules.PgnCodec;
-import com.chessgame.notation.rules.SanCodec;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -46,7 +45,8 @@ import java.util.function.LongSupplier;
  * {@code ChessGame.createTwoPlayerGame(name1, name2)} で生成し、
  * {@link GameObserver} を登録することでUIと疎結合に連携できる。
  *
- * <p>持ち時間の管理は {@link GameClock}、千日手判定用の局面キー生成は {@link PositionKey} に分離している。</p>
+ * <p>持ち時間の管理は {@link GameClock}、千日手判定用の局面キー生成は {@link PositionKey}、
+ * 開始局面の復元は {@link StartingPosition}、棋譜の生成と PGN の再生は {@link PgnReplayer} に分離している。</p>
  */
 public class ChessGame {
     private final GameState gameState;
@@ -208,8 +208,8 @@ public class ChessGame {
     public static ChessGame fromFen(String fen, Player whitePlayer, Player blackPlayer, TimeControl timeControl) {
         ChessGame game = new ChessGame(whitePlayer, blackPlayer, timeControl);
         game.startingFen = fen;
-        FenCodec.ParsedFen parsed = game.resetToStartingPosition();
-        game.validatePosition(parsed);
+        FenCodec.ParsedFen parsed = StartingPosition.applyTo(game.gameState, fen);
+        StartingPosition.validate(parsed);
 
         int halfmoveOffset = 2 * (parsed.fullmove() - 1) + (parsed.sideToMove() == Color.BLACK ? 1 : 0);
         game.gameState.setHalfmoveOffsetAtLoad(halfmoveOffset);
@@ -223,76 +223,6 @@ public class ChessGame {
     }
 
     /**
-     * FEN の局面がチェスの局面として成立しているかを検証する。各色ちょうど1体のキングが
-     * 居ること、手番でない側のキングが王手されていないことを要求する。後者は、直前の手で
-     * 自玉を王手に晒すことは出来ないため合法局面では起こり得ず、受理すると相手のキングを
-     * 直接取れる局面から対局が始まってしまう。
-     *
-     * @param parsed パース済みの FEN
-     * @throws IllegalArgumentException 局面が不正な場合
-     */
-    private void validatePosition(FenCodec.ParsedFen parsed) {
-        for (Color color : Color.values()) {
-            int kings = countKings(parsed.board(), color);
-            if (kings != 1) {
-                throw new IllegalArgumentException(
-                    "FEN の局面が不正です: " + color + " のキングが " + kings + " 体あります（1体である必要があります）");
-            }
-        }
-        Color notToMove = parsed.sideToMove().opposite();
-        if (checkDetector.isInCheck(notToMove, parsed.board())) {
-            throw new IllegalArgumentException(
-                "FEN の局面が不正です: 手番でない " + notToMove + " のキングが王手されています");
-        }
-    }
-
-    private static int countKings(Board board, Color color) {
-        int kings = 0;
-        for (int row = 0; row < 8; row++) {
-            for (int col = 0; col < 8; col++) {
-                Piece piece = board.getPieceAt(Position.of(row, col));
-                if (piece != null && piece.getType() == PieceType.KING && piece.getColor() == color) {
-                    kings++;
-                }
-            }
-        }
-        return kings;
-    }
-
-    /**
-     * 対局の開始局面（盤面・手番・アンパッサン対象・ハーフムーブクロック・キャスリング権）を
-     * {@link #gameState} に復元する。{@link #startingFen} があればその FEN から、
-     * 無ければ標準初期配置から復元する。{@link #fromFen} と {@link #undo()} の両方で使う
-     * ことで、undo が FEN 由来の局面を無視して標準初期配置に戻ってしまう不整合を防ぐ。
-     *
-     * @return startingFen をパースした結果（標準初期配置の場合は null）
-     */
-    private FenCodec.ParsedFen resetToStartingPosition() {
-        if (startingFen == null) {
-            gameState.setBoard(new Board());
-            gameState.setCurrentPlayerColor(Color.WHITE);
-            gameState.setEnPassantTarget(null);
-            gameState.setHalfmoveClock(0);
-            return null;
-        }
-
-        FenCodec.ParsedFen parsed = FenCodec.parse(startingFen);
-        gameState.setBoard(parsed.board());
-        gameState.setCurrentPlayerColor(parsed.sideToMove());
-        gameState.setEnPassantTarget(parsed.enPassant());
-        gameState.setHalfmoveClock(parsed.halfmove());
-
-        // キャスリング権は移動回数で判定するため、FEN が否定している側のルークの
-        // moveCount を進めて権利を抑制する（同一原位置に居ても指せなくする）。
-        suppressCastlingRightIfDenied(parsed.board(), Color.WHITE, true, parsed.whiteKingside());
-        suppressCastlingRightIfDenied(parsed.board(), Color.WHITE, false, parsed.whiteQueenside());
-        suppressCastlingRightIfDenied(parsed.board(), Color.BLACK, true, parsed.blackKingside());
-        suppressCastlingRightIfDenied(parsed.board(), Color.BLACK, false, parsed.blackQueenside());
-
-        return parsed;
-    }
-
-    /**
      * これまでの手順を、手数番号付きの SAN 表記（例 {@code "1. e4 e5 2. Nf3"}）で返す。
      * 棋譜パネルの表示用。座標記法（{@code "e2e4"}）より一般的な表記で読みやすい。
      * 手が無ければ空文字列。
@@ -303,45 +233,12 @@ public class ChessGame {
         return buildMovetext().trim();
     }
 
-    /**
-     * 開始局面から記録済みの手を順にリプレイして、SAN の手順文字列（各手の後ろに空白を付けたもの）を組み立てる。
-     * SAN は手を指す前の盤面・合法手・指した後の王手/詰みの状態から決まるため、リプレイが必要になる。
-     */
     private String buildMovetext() {
+        // SAN の生成にはリプレイが必要なため、同じ開始局面の対局を別に用意する
         ChessGame replay = (startingFen != null)
             ? fromFen(startingFen, whitePlayer, blackPlayer)
             : new ChessGame(whitePlayer, blackPlayer);
-
-        StringBuilder movetext = new StringBuilder();
-        List<Move> history = gameState.getMoveHistory().getAll();
-        for (int i = 0; i < history.size(); i++) {
-            Move recorded = history.get(i);
-            Color mover = replay.gameState.getCurrentPlayerColor();
-            int fullmoveNumber = replay.getFullmoveNumber();
-            List<Move> legalMoves = replay.getAllAvailableMoves();
-            // makeMove は盤面を直接書き換えるため、SAN 生成のためにスナップショットを取っておく
-            Board boardBeforeMove = replay.getBoard().clone();
-
-            boolean applied = replay.replayMove(recorded);
-            if (!applied) {
-                throw new IllegalStateException("記録済みの手を再生できません: " + recorded);
-            }
-
-            GameState.GameStatus status = replay.getGameStatus();
-            boolean isCheck = status == GameState.GameStatus.CHECK;
-            boolean isCheckmate = status == GameState.GameStatus.CHECKMATE;
-            String san = SanCodec.encode(boardBeforeMove, recorded, legalMoves, isCheck, isCheckmate);
-
-            if (mover == Color.WHITE) {
-                movetext.append(fullmoveNumber).append(". ").append(san).append(' ');
-            } else if (i == 0) {
-                // 黒番から始まる対局（FEN 読み込みで黒番スタート）
-                movetext.append(fullmoveNumber).append("... ").append(san).append(' ');
-            } else {
-                movetext.append(san).append(' ');
-            }
-        }
-        return movetext.toString();
+        return PgnReplayer.movetext(replay, gameState.getMoveHistory().getAll());
     }
 
     /**
@@ -351,10 +248,7 @@ public class ChessGame {
      * @return PGN 文字列
      */
     public String toPgn() {
-        String result = PgnCodec.resultTag(gameState.isGameOver(), gameState.getGameStatus(),
-            gameState.getCurrentPlayerColor());
-        return PgnCodec.encode(whitePlayer.getName(), blackPlayer.getName(), result, startingFen,
-            buildMovetext(), java.time.LocalDate.now());
+        return PgnReplayer.export(this, whitePlayer, blackPlayer, startingFen, buildMovetext());
     }
 
     /**
@@ -388,74 +282,23 @@ public class ChessGame {
             ? fromFen(fenTag, whitePlayer, blackPlayer, timeControl)
             : new ChessGame(whitePlayer, blackPlayer, timeControl);
 
-        for (String sanToken : PgnCodec.tokenizeMoves(pgn)) {
-            List<Move> legalMoves = game.getAllAvailableMoves();
-            Move move = SanCodec.decode(sanToken, game.getBoard(), legalMoves);
-            if (move == null) {
-                throw new IllegalArgumentException("PGN内の手を解決できません: " + sanToken);
-            }
-            if (!game.replayMove(move)) {
-                throw new IllegalArgumentException("PGN内の手を適用できません（対局が終了しているため）: "
-                    + sanToken + " [" + game.getGameStatus() + "]");
-            }
-        }
+        PgnReplayer.replay(game, pgn);
         game.clock.reset(game.gameState);
-        game.applyPgnResult(PgnCodec.extractResult(pgn));
+        PgnReplayer.applyResult(game, PgnCodec.extractResult(pgn));
 
         return game;
     }
 
     /**
-     * PGN の結果（{@code 1-0}/{@code 0-1}）を、手順を再生した後の対局に反映する。手順の最後で
-     * まだ決着していない（千日手・50手の申告制の引き分け状態を含む）のに結果が勝敗なら、
-     * 投了による終局として復元する。投了と時間切れは PGN の結果値からは区別できないため投了とする。
-     * 合意引き分け（{@code 1/2-1/2}）に相当する終局状態は無いので対象外。詰み等で既に終局していれば何もしない。
-     */
-    private void applyPgnResult(String result) {
-        Color loser = "1-0".equals(result) ? Color.BLACK : "0-1".equals(result) ? Color.WHITE : null;
-        if (loser == null) {
-            return;
-        }
-        GameState.GameStatus status = gameState.getGameStatus();
-        if (status == GameState.GameStatus.FIFTY_MOVE_RULE
-                || status == GameState.GameStatus.THREEFOLD_REPETITION) {
-            gameState.setGameStatus(GameState.GameStatus.IN_PROGRESS);
-        }
-        resign(loser);
-    }
-
-    /**
-     * 記録済みの手を再生用に適用する。千日手・50手ルールは本来「申告制」で、実戦の棋譜は
-     * 成立後も手が続くのが普通のため、成立済みのこれらの状態は解除してから着手する。
-     * 解除しないと {@link #makeMove(Move)} の終局ガードに拒否され、続きの手を再生できない。
+     * 千日手・50手ルールによる終局状態を解除して、続きの手を指せるようにする（棋譜の再生用）。
+     * これらは本来「申告制」で、実戦の棋譜は成立後も手が続くのが普通のため。
      * 戦力不足・チェックメイト等の自動終局や投了・時間切れは解除しない。
-     *
-     * @param move 再生する手
-     * @return 着手できた場合 true
      */
-    private boolean replayMove(Move move) {
+    void reopenClaimableDraw() {
         GameState.GameStatus status = gameState.getGameStatus();
         if (status == GameState.GameStatus.FIFTY_MOVE_RULE
                 || status == GameState.GameStatus.THREEFOLD_REPETITION) {
             gameState.setGameStatus(GameState.GameStatus.IN_PROGRESS);
-        }
-        return makeMove(move);
-    }
-
-    /**
-     * FEN がキャスリング権を否定している場合、該当ルークの移動回数を進めて権利を抑制する。
-     * 新規生成した駒は moveCount=0 のため、何もしなければ原位置にあるだけで権利ありと
-     * 判定されてしまうことへの対処。
-     */
-    private static void suppressCastlingRightIfDenied(Board board, Color color, boolean kingside, boolean granted) {
-        if (granted) {
-            return;
-        }
-        int row = (color == Color.WHITE) ? 7 : 0;
-        Position rookSquare = Position.of(row, kingside ? 7 : 0);
-        Piece rook = board.getPieceAt(rookSquare);
-        if (rook != null && rook.getType() == PieceType.ROOK && rook.getMoveCount() == 0) {
-            rook.incrementMoveCount();
         }
     }
 
@@ -918,7 +761,7 @@ public class ChessGame {
         gameState.getMoveHistory().undoLastMove();
         // リプレイは対局の開始局面（fromFen 由来なら startingFen、無ければ標準初期配置）から行う。
         // 標準初期配置決め打ちだと fromFen で開始した対局の局面・手番・キャスリング権が破壊される。
-        resetToStartingPosition();
+        StartingPosition.applyTo(gameState, startingFen);
         // ハーフムーブクロック・局面出現回数もリプレイで再構築するため、一旦クリアして開始局面を記録する
         gameState.clearPositionCounts();
         int positionOccurrences = gameState.recordPosition(computePositionKey(gameState.getCurrentPlayerColor()));
