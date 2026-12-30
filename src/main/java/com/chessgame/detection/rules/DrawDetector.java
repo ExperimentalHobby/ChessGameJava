@@ -96,6 +96,17 @@ public class DrawDetector {
     }
 
     /**
+     * 指定した色の駒がキングだけかを返す。時間切れの相手がこの状態なら、どう指しても詰ませられない。
+     *
+     * @param board 現在の盤面
+     * @param color 対象の色
+     * @return キング以外の駒が無ければ true
+     */
+    public boolean hasOnlyKing(Board board, Color color) {
+        return board.getAllPieces(color).stream().allMatch(piece -> piece.getType() == PieceType.KING);
+    }
+
+    /**
      * 2つの位置が同じ色のマス（明暗）にあるかを返す。
      */
     private boolean isSameSquareColor(Position a, Position b) {

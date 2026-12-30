@@ -46,4 +46,19 @@ public final class ChessGameTestFactory {
                                            TimeControl timeControl, LongSupplier nowMillis) {
         return new ChessGame(whitePlayer, blackPlayer, timeControl, nowMillis);
     }
+
+    /**
+     * 現在時刻取得を差し替えた {@link ChessGame} を、FEN の局面から生成する。
+     *
+     * @param fen         開始局面の FEN
+     * @param whitePlayer 白プレイヤー
+     * @param blackPlayer 黒プレイヤー
+     * @param timeControl 持ち時間ルール
+     * @param nowMillis   現在時刻（エポックミリ秒）を返す関数
+     * @return 偽クロックを使う {@link ChessGame}
+     */
+    public static ChessGame fromFenWithFakeClock(String fen, Player whitePlayer, Player blackPlayer,
+                                                 TimeControl timeControl, LongSupplier nowMillis) {
+        return ChessGame.fromFen(fen, whitePlayer, blackPlayer, timeControl, nowMillis);
+    }
 }

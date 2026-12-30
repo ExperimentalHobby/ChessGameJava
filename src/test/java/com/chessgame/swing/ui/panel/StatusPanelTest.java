@@ -187,4 +187,20 @@ class StatusPanelTest {
         assertTrue(panel.getStatusText().contains("黒が時間切れ"));
         assertEquals(new java.awt.Color(0, 140, 0), panel.getStatusColor());
     }
+
+    @Test
+    void testUpdateStatusShowsTimeoutDrawInDrawColor() {
+        long[] fakeNow = {0L};
+        ChessGame timedGame = ChessGameTestFactory.fromFenWithFakeClock("4k3/8/8/8/8/8/8/3QK3 w - - 0 1",
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"),
+            new TimeControl(1, 0), () -> fakeNow[0]);
+        fakeNow[0] += 5; // 持ち時間(1ms)を超える経過時間をシミュレート
+        assertTrue(timedGame.checkTimeout());
+        StatusPanel panel = new StatusPanel(timedGame);
+
+        panel.updateStatus();
+
+        assertTrue(panel.getStatusText().contains("引き分け"));
+        assertEquals(java.awt.Color.BLUE, panel.getStatusColor());
+    }
 }

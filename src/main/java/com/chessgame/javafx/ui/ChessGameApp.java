@@ -475,6 +475,10 @@ public class ChessGameApp extends Application implements GameObserver {
                 statusBar.setTimeoutStatus("White");
                 controlPanel.setUndoDisabled(true);
                 break;
+            case TIMEOUT_VS_INSUFFICIENT_MATERIAL:
+                statusBar.setDrawStatus("Timeout vs lone king");
+                controlPanel.setUndoDisabled(true);
+                break;
             default:
                 updateStatusBar();
                 break;
@@ -520,6 +524,7 @@ public class ChessGameApp extends Application implements GameObserver {
             case FIFTY_MOVE_RULE -> "Draw! Fifty-move rule!";
             case THREEFOLD_REPETITION -> "Draw! Threefold repetition!";
             case INSUFFICIENT_MATERIAL -> "Draw! Insufficient material!";
+            case TIMEOUT_VS_INSUFFICIENT_MATERIAL -> "Draw! Timeout, but the opponent has only a king!";
             default -> "Draw! Stalemate!";
         };
     }

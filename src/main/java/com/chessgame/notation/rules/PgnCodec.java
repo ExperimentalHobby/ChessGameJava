@@ -76,6 +76,23 @@ public class PgnCodec {
      */
     public static String encode(String whiteName, String blackName, String result,
                                  String startingFen, String movetext, LocalDate date) {
+        return encode(whiteName, blackName, result, startingFen, movetext, date, null);
+    }
+
+    /**
+     * 終局理由を指定して PGN 全体を組み立てる。
+     *
+     * @param whiteName   白プレイヤー名
+     * @param blackName   黒プレイヤー名
+     * @param result      結果タグ（{@link #resultTag}）
+     * @param startingFen 開始局面の FEN。標準開始局面なら null
+     * @param movetext    手順テキスト（末尾は空白で終わっていてよい）
+     * @param date        対局日。不明なら null（{@code ????.??.??}）
+     * @param termination {@code [Termination]} タグの値。付けないなら null
+     * @return PGN 文字列
+     */
+    public static String encode(String whiteName, String blackName, String result,
+                                 String startingFen, String movetext, LocalDate date, String termination) {
         StringBuilder pgn = new StringBuilder();
         pgn.append("[Event \"Casual Game\"]\n");
         pgn.append("[Site \"?\"]\n");
@@ -84,6 +101,9 @@ public class PgnCodec {
         pgn.append("[White \"").append(escapeTagValue(whiteName)).append("\"]\n");
         pgn.append("[Black \"").append(escapeTagValue(blackName)).append("\"]\n");
         pgn.append("[Result \"").append(result).append("\"]\n");
+        if (termination != null) {
+            pgn.append("[Termination \"").append(escapeTagValue(termination)).append("\"]\n");
+        }
         if (startingFen != null) {
             pgn.append("[FEN \"").append(escapeTagValue(startingFen)).append("\"]\n");
             pgn.append("[SetUp \"1\"]\n");
@@ -236,7 +256,7 @@ public class PgnCodec {
         if (status == GameState.GameStatus.BLACK_TIMEOUT) {
             return "1-0";
         }
-        // ステールメイト・50手ルール・千日手・戦力不足はいずれも引き分け
+        // ステールメイト・50手ルール・千日手・戦力不足（時間切れ時を含む）はいずれも引き分け
         return "1/2-1/2";
     }
 }
