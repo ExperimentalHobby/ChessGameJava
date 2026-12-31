@@ -138,6 +138,42 @@ public class DrawDetectorTest {
         assertThat(detector.isInsufficientMaterial(board)).isFalse();
     }
 
+    /** c1 と e3 は同じ色のマス。 */
+    @Test
+    public void testInsufficientMaterialTwoSameColorBishopsVsKing() {
+        Board board = emptyBoard();
+        board.placePiece(new King(Color.WHITE, Position.of("e1")), Position.of("e1"));
+        board.placePiece(new Bishop(Color.WHITE, Position.of("c1")), Position.of("c1"));
+        board.placePiece(new Bishop(Color.WHITE, Position.of("e3")), Position.of("e3"));
+        board.placePiece(new King(Color.BLACK, Position.of("e8")), Position.of("e8"));
+
+        assertThat(detector.isInsufficientMaterial(board)).isTrue();
+    }
+
+    /** 黒の f8 も c1・e3 と同じ色のマス。 */
+    @Test
+    public void testInsufficientMaterialBishopVsTwoBishopsAllSameColor() {
+        Board board = emptyBoard();
+        board.placePiece(new King(Color.WHITE, Position.of("e1")), Position.of("e1"));
+        board.placePiece(new Bishop(Color.WHITE, Position.of("c1")), Position.of("c1"));
+        board.placePiece(new King(Color.BLACK, Position.of("e8")), Position.of("e8"));
+        board.placePiece(new Bishop(Color.BLACK, Position.of("f8")), Position.of("f8"));
+        board.placePiece(new Bishop(Color.BLACK, Position.of("a3")), Position.of("a3"));
+
+        assertThat(detector.isInsufficientMaterial(board)).isTrue();
+    }
+
+    @Test
+    public void testSufficientMaterialTwoOppositeColorBishopsVsKing() {
+        Board board = emptyBoard();
+        board.placePiece(new King(Color.WHITE, Position.of("e1")), Position.of("e1"));
+        board.placePiece(new Bishop(Color.WHITE, Position.of("c1")), Position.of("c1"));
+        board.placePiece(new Bishop(Color.WHITE, Position.of("f1")), Position.of("f1"));
+        board.placePiece(new King(Color.BLACK, Position.of("e8")), Position.of("e8"));
+
+        assertThat(detector.isInsufficientMaterial(board)).isFalse();
+    }
+
     @Test
     public void testSufficientMaterialKnightVsKnight() {
         Board board = emptyBoard();
