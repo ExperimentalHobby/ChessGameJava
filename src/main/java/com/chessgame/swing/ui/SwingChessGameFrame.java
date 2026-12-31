@@ -191,8 +191,12 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
             return;
         }
 
-        if (aiTimer != null) aiTimer.stop();
-        if (clockTimer != null) clockTimer.stop();
+        if (aiTimer != null) {
+            aiTimer.stop();
+        }
+        if (clockTimer != null) {
+            clockTimer.stop();
+        }
         cancelPendingAiWorker();
 
         game.removeObserver(this);
@@ -305,8 +309,12 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
     @Override
     public void onGameOver(Color winner) {
         // AI タイマーが残っている場合は停止して誤動作を防ぐ
-        if (aiTimer != null) aiTimer.stop();
-        if (clockTimer != null) clockTimer.stop();
+        if (aiTimer != null) {
+            aiTimer.stop();
+        }
+        if (clockTimer != null) {
+            clockTimer.stop();
+        }
         // ゲーム終了ダイアログは EDT 上で表示する
         SwingUtilities.invokeLater(() -> {
             String msg = (winner != null) ? winner + " の勝ち！" : drawReasonMessage();
@@ -342,8 +350,12 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
      * @param selection ダイアログで選択された結果
      */
     private void startSelectedGame(GameModeSelection.Result selection) {
-        if (aiTimer != null) aiTimer.stop();
-        if (clockTimer != null) clockTimer.stop();
+        if (aiTimer != null) {
+            aiTimer.stop();
+        }
+        if (clockTimer != null) {
+            clockTimer.stop();
+        }
         cancelPendingAiWorker();
 
         game.removeObserver(this);
@@ -368,7 +380,9 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
      * タイマーを開始する。ルール無しの対局では何もしない。
      */
     private void startClockTimerIfNeeded() {
-        if (!game.hasTimeControl()) return;
+        if (!game.hasTimeControl()) {
+            return;
+        }
 
         clockTimer = new Timer(GameTimings.CLOCK_TICK_MS, e -> {
             if (game.checkTimeout()) {
@@ -384,13 +398,21 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
      * AI の手番でない場合やゲーム終了時は何もしない。
      */
     private void scheduleAIMove() {
-        if (!isAIGame) return;
-        if (game.isGameOver()) return;
+        if (!isAIGame) {
+            return;
+        }
+        if (game.isGameOver()) {
+            return;
+        }
         // 現在の手番が AI でない場合（プレイヤーの番）は何もしない
-        if (!(game.getCurrentPlayer() instanceof AIPlayer)) return;
+        if (!(game.getCurrentPlayer() instanceof AIPlayer)) {
+            return;
+        }
 
         // 直前のタイマー・思考中の worker が残っている場合は必ずキャンセルしてから再スケジュール
-        if (aiTimer != null) aiTimer.stop();
+        if (aiTimer != null) {
+            aiTimer.stop();
+        }
         cancelPendingAiWorker();
 
         // AI の手番中は Undo を無効化する（バックグラウンド思考中に Undo されると
@@ -410,8 +432,12 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
      * 結果の適用（{@code done()}）のみ EDT 上で行う。
      */
     private void startAiWorker() {
-        if (game.isGameOver()) return;
-        if (!(game.getCurrentPlayer() instanceof AIPlayer)) return;
+        if (game.isGameOver()) {
+            return;
+        }
+        if (!(game.getCurrentPlayer() instanceof AIPlayer)) {
+            return;
+        }
 
         // New Game で this.game が差し替わった場合を検知するため、開始時点の参照を保持する
         final ChessGame gameAtStart = game;

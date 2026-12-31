@@ -60,7 +60,7 @@ public class GameModeDialog {
     }
 
     private static int showModeDialog(Window owner) {
-        int[] choice = { CANCELLED };
+        final int[] choice = { CANCELLED };
 
         Stage dialog = new Stage();
         dialog.setTitle("New Game");
@@ -71,8 +71,8 @@ public class GameModeDialog {
         Button btnHumanVsHuman = createButton("Human vs Human");
         Button btnEasy        = createButton("Human vs AI (Easy)");
         Button btnMedium      = createButton("Human vs AI (Medium)");
-        Button btnHard        = createButton("Human vs AI (Hard)");
-        Button btnExpert      = createButton("Human vs AI (Expert)");
+        final Button btnHard = createButton("Human vs AI (Hard)");
+        final Button btnExpert = createButton("Human vs AI (Expert)");
 
         btnHumanVsHuman.setOnAction(e -> {
             choice[0] = 0;
@@ -114,7 +114,7 @@ public class GameModeDialog {
     }
 
     private static int showColorDialog(Window owner) {
-        int[] choice = { CANCELLED };
+        final int[] choice = { CANCELLED };
 
         Stage dialog = new Stage();
         dialog.setTitle("Color");
@@ -152,7 +152,7 @@ public class GameModeDialog {
     }
 
     private static int showTimeDialog(Window owner) {
-        int[] choice = { CANCELLED };
+        final int[] choice = { CANCELLED };
 
         Stage dialog = new Stage();
         dialog.setTitle("Time Control");
@@ -163,7 +163,7 @@ public class GameModeDialog {
         Button btnUnlimited = createButton("無制限");
         Button btnBlitz     = createButton("Blitz（3分+2秒）");
         Button btnRapid     = createButton("Rapid（10分+5秒）");
-        Button btnClassical = createButton("Classical（60分+30秒）");
+        final Button btnClassical = createButton("Classical（60分+30秒）");
 
         btnUnlimited.setOnAction(e -> {
             choice[0] = 0;

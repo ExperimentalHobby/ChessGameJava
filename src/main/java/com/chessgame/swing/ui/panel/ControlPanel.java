@@ -47,37 +47,51 @@ public final class ControlPanel extends JPanel {
 
         JButton newGameButton = new JButton("New Game");
         newGameButton.addActionListener(e -> {
-            if (onNewGame != null) onNewGame.run();
+            if (onNewGame != null) {
+                onNewGame.run();
+            }
         });
 
         JButton savePgnButton = new JButton("Save PGN");
         savePgnButton.addActionListener(e -> {
-            if (onSavePgn != null) onSavePgn.run();
+            if (onSavePgn != null) {
+                onSavePgn.run();
+            }
         });
 
         JButton openPgnButton = new JButton("Open PGN");
         openPgnButton.addActionListener(e -> {
-            if (onOpenPgn != null) onOpenPgn.run();
+            if (onOpenPgn != null) {
+                onOpenPgn.run();
+            }
         });
 
         JButton copyFenButton = new JButton("Copy FEN");
         copyFenButton.addActionListener(e -> {
-            if (onCopyFen != null) onCopyFen.run();
+            if (onCopyFen != null) {
+                onCopyFen.run();
+            }
         });
 
         undoButton = new JButton("Undo");
         undoButton.addActionListener(e -> {
-            if (onUndo != null) onUndo.run();
+            if (onUndo != null) {
+                onUndo.run();
+            }
         });
 
         resignButton = new JButton("Resign");
         resignButton.addActionListener(e -> {
-            if (onResign != null) onResign.run();
+            if (onResign != null) {
+                onResign.run();
+            }
         });
 
         JButton quitButton = new JButton("Quit");
         quitButton.addActionListener(e -> {
-            if (onQuit != null) onQuit.run();
+            if (onQuit != null) {
+                onQuit.run();
+            }
         });
 
         // 最大 preferred 幅に統一し、縦位置もセンター揃えにする

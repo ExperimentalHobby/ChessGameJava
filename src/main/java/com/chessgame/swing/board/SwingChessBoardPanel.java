@@ -105,7 +105,9 @@ public class SwingChessBoardPanel extends JPanel {
     int squareSize() {
         int w = getWidth();
         int h = getHeight();
-        if (w == 0 || h == 0) return DEFAULT_SQUARE_SIZE;
+        if (w == 0 || h == 0) {
+            return DEFAULT_SQUARE_SIZE;
+        }
         return Math.min(w, h) / BOARD_SIZE;
     }
 
@@ -135,7 +137,9 @@ public class SwingChessBoardPanel extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        if (game == null) return;
+        if (game == null) {
+            return;
+        }
 
         int sq = squareSize();
         // パネル左上から描画する（CENTER が正方形なら余白ゼロ、非正方形でも右・下に余白が出るだけ）
@@ -231,7 +235,9 @@ public class SwingChessBoardPanel extends JPanel {
      * @param y クリックの Y 座標（ピクセル）
      */
     void handleSquareClick(int x, int y) {
-        if (game == null) return;
+        if (game == null) {
+            return;
+        }
 
         int sq = squareSize();
         int offsetX = 0;
@@ -239,7 +245,9 @@ public class SwingChessBoardPanel extends JPanel {
 
         int col = (x - offsetX) / sq;
         int row = (y - offsetY) / sq;
-        if (col < 0 || col >= BOARD_SIZE || row < 0 || row >= BOARD_SIZE) return;
+        if (col < 0 || col >= BOARD_SIZE || row < 0 || row >= BOARD_SIZE) {
+            return;
+        }
 
         Position clickedPos = BoardOrientation.squareAt(row, col, flipped);
         ClickOutcome outcome = controller.handleClick(clickedPos);

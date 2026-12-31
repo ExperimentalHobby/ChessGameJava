@@ -126,8 +126,8 @@
                  configLocation はプロジェクトの実際の規約（4スペースインデント・日本語Javadoc等）に
                  合わせたカスタム設定（checkstyle.xml、Issue #170）。google_checks.xml をそのまま使うと
                  規約の不一致で大量誤検知になるため採用しなかった。
-                 suppressionsLocation は実装時点(2026-08-16)で検出済みの指摘のみをベースライン抑制する
-                 checkstyle-suppressions.xml を指す。violationSeverity は checkstyle.xml 側の
+                 suppressionsLocation の checkstyle-suppressions.xml は現在は抑制なし。
+                 violationSeverity は checkstyle.xml 側の
                  severity=warning に合わせないと failOnViolation が効かないため明示している -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
