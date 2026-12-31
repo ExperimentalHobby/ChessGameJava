@@ -1738,4 +1738,62 @@ public class ChessGameTest {
             notificationOrder.add("GAME_OVER");
         }
     }
+
+    /** 外部ツールが出力するフルムーブ番号 0 は 1 と読み替え、棋譜が「0.」で始まらないようにする。 */
+    @Test
+    public void testFromFenTreatsFullmoveZeroAsOne() {
+        ChessGame game = ChessGame.fromFen("4k3/8/8/8/8/8/4P3/4K3 w - - 0 0",
+            Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"));
+        game.makeMove(Position.of("e2"), Position.of("e4"));
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. e4");
+    }
+
+    /** 2マス進んだ直後の形でなければ、アンパッサンの対象マスを受け付けない。 */
+    @Test
+    public void testFromFenRejectsEnPassantTargetWithoutDoubleSteppedPawn() {
+        assertThatThrownBy(() -> ChessGame.fromFen("4k3/8/8/8/8/8/8/4K3 w - d6 0 1",
+                Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+        assertThatThrownBy(() -> ChessGame.fromFen("4k3/8/8/3P4/8/8/8/4K3 w - d6 0 1",
+                Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+        assertThatThrownBy(() -> ChessGame.fromFen("4k3/8/3n4/3p4/8/8/8/4K3 w - d6 0 1",
+                Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+        assertThatThrownBy(() -> ChessGame.fromFen("4k3/3p4/8/3p4/8/8/8/4K3 w - d6 0 1",
+                Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+        assertThatThrownBy(() -> ChessGame.fromFen("4k3/8/8/8/8/8/8/4K3 b - e3 0 1",
+                Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+    }
+
+    /** 1段目と8段目のポーンは実戦で起こり得ないため受け付けない。 */
+    @Test
+    public void testFromFenRejectsPawnOnBackRank() {
+        assertThatThrownBy(() -> ChessGame.fromFen("P3k3/8/8/8/8/8/8/4K3 w - - 0 1",
+                Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("ポーン");
+        assertThatThrownBy(() -> ChessGame.fromFen("4k3/8/8/8/8/8/8/p3K3 w - - 0 1",
+                Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("ポーン");
+    }
+
+    /** 標準の FEN は、隣に取れるポーンが無くても2マス進んだ直後なら対象マスを書く。 */
+    @Test
+    public void testFromFenAcceptsEnPassantTargetAfterDoubleStep() {
+        Player w = Player.human(Color.WHITE, "W");
+        Player b = Player.human(Color.BLACK, "B");
+
+        assertThat(ChessGame.fromFen("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 1", w, b).toFen()).contains(" d6 ");
+        assertThat(ChessGame.fromFen("4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1", w, b).toFen()).contains(" e3 ");
+    }
 }

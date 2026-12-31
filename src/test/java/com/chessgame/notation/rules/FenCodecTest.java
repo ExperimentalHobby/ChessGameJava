@@ -187,4 +187,40 @@ public class FenCodecTest {
 
         assertThat(reencoded).isEqualTo(fen);
     }
+
+    /** キャスリング欄の誤りを「権利なし」として黙って受け付けない。 */
+    @Test
+    public void testParseRejectsInvalidCastlingField() {
+        assertThatThrownBy(() -> FenCodec.parse("4k3/8/8/8/8/8/8/4K3 w XYZ - 0 1"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("キャスリング");
+        assertThatThrownBy(() -> FenCodec.parse("4k3/8/8/8/8/8/8/4K3 w qk - 0 1"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("キャスリング");
+        assertThatThrownBy(() -> FenCodec.parse("4k3/8/8/8/8/8/8/4K3 w KK - 0 1"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("キャスリング");
+    }
+
+    /** ハーフムーブクロックに負の値は指定できない。 */
+    @Test
+    public void testParseRejectsNegativeHalfmoveClock() {
+        assertThatThrownBy(() -> FenCodec.parse("4k3/8/8/8/8/8/8/4K3 w - - -1 1"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("ハーフムーブ");
+    }
+
+    /** アンパッサンの対象マスは、白番なら6段目、黒番なら3段目に限る。 */
+    @Test
+    public void testParseRejectsEnPassantTargetOnWrongRank() {
+        assertThatThrownBy(() -> FenCodec.parse("4k3/8/8/8/8/8/8/4K3 w - d5 0 1"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+        assertThatThrownBy(() -> FenCodec.parse("4k3/8/8/8/8/8/8/4K3 w - d3 0 1"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+        assertThatThrownBy(() -> FenCodec.parse("4k3/8/8/8/8/8/8/4K3 b - d6 0 1"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("アンパッサン");
+    }
 }
