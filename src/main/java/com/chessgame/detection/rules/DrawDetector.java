@@ -62,8 +62,7 @@ public class DrawDetector {
      * @return 戦力不足と判定される場合 true
      */
     public boolean isInsufficientMaterial(Board board) {
-        List<Piece> whiteMinors = new ArrayList<>();
-        List<Piece> blackMinors = new ArrayList<>();
+        List<Piece> minors = new ArrayList<>();
         for (Color color : Color.values()) {
             for (Piece piece : board.getAllPieces(color)) {
                 PieceType type = piece.getType();
@@ -74,25 +73,18 @@ public class DrawDetector {
                 if (type == PieceType.PAWN || type == PieceType.ROOK || type == PieceType.QUEEN) {
                     return false;
                 }
-                (color == Color.WHITE ? whiteMinors : blackMinors).add(piece);
+                minors.add(piece);
             }
         }
 
-        int totalMinors = whiteMinors.size() + blackMinors.size();
-        if (totalMinors <= 1) {
+        if (minors.size() <= 1) {
             return true; // King vs King、または King+マイナーピース1枚 vs King
         }
 
-        // 双方ちょうど1枚ずつのビショップで、かつ同色マスなら引き分け
-        if (whiteMinors.size() == 1 && blackMinors.size() == 1) {
-            Piece whitePiece = whiteMinors.get(0);
-            Piece blackPiece = blackMinors.get(0);
-            if (whitePiece.getType() == PieceType.BISHOP && blackPiece.getType() == PieceType.BISHOP
-                    && isSameSquareColor(whitePiece.getPosition(), blackPiece.getPosition())) {
-                return true;
-            }
-        }
-        return false;
+        // ビショップは自分のマスの色しか利かないため、全部が同じ色なら枚数や持ち主によらず詰みが作れない
+        Position first = minors.get(0).getPosition();
+        return minors.stream().allMatch(piece -> piece.getType() == PieceType.BISHOP
+                && isSameSquareColor(first, piece.getPosition()));
     }
 
     /**
