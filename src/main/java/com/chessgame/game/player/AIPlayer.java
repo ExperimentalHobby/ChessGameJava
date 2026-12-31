@@ -672,9 +672,9 @@ public class AIPlayer extends Player {
     }
 
     /**
-     * 難易度3用。取れる駒の素材価値が最大になる手を選ぶ。最大の手が複数ある（駒を取れない局面では
-     * 全手が同点）ときは、先頭固定にせずその中からランダムに選ぶ。先頭固定だと毎回同じ手を指して
-     * 千日手を招きやすいため。{@code ai/chess_ai.py} の同名ロジックと一致させること。
+     * 難易度3用。素材の増え方（取る駒の価値と昇格による増分）が最大になる手を選ぶ。最大の手が複数ある
+     * （駒を取れず昇格もできない局面では全手が同点）ときは、先頭固定にせずその中からランダムに選ぶ。
+     * 先頭固定だと毎回同じ手を指して千日手を招きやすいため。
      *
      * @param availableMoves 選択候補の合法手リスト
      * @return 選択した手
@@ -684,7 +684,7 @@ public class AIPlayer extends Player {
         int bestScore = Integer.MIN_VALUE;
 
         for (Move move : availableMoves) {
-            int score = getPieceValue(move.getCapturedPieceType());
+            int score = materialGain(move);
             if (score > bestScore) {
                 bestScore = score;
                 bestMoves.clear();
@@ -694,6 +694,15 @@ public class AIPlayer extends Player {
             }
         }
         return bestMoves.get(random.nextInt(bestMoves.size()));
+    }
+
+    private int materialGain(Move move) {
+        int gain = getPieceValue(move.getCapturedPieceType());
+        if (move.isPromotion()) {
+            // 昇格するポーンは盤から消えるため、昇格先の価値から差し引く
+            gain += getPieceValue(move.getPromotionPiece()) - getPieceValue(PieceType.PAWN);
+        }
+        return gain;
     }
 
     /**
