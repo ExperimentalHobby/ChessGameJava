@@ -91,9 +91,9 @@ public class Square {
 
     @Override
     public String toString() {
-        return "Square{" +
-                "position=" + position +
-                ", piece=" + piece +
-                '}';
+        return "Square{"
+                + "position=" + position
+                + ", piece=" + piece
+                + '}';
     }
 }

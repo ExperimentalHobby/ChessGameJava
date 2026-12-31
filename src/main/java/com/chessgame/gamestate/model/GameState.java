@@ -333,16 +333,16 @@ public class GameState {
      * @return チェックメイト・ステールメイト・投了のいずれかであれば true
      */
     public boolean isGameOver() {
-        return gameStatus == GameStatus.CHECKMATE ||
-               gameStatus == GameStatus.STALEMATE ||
-               gameStatus == GameStatus.FIFTY_MOVE_RULE ||
-               gameStatus == GameStatus.THREEFOLD_REPETITION ||
-               gameStatus == GameStatus.INSUFFICIENT_MATERIAL ||
-               gameStatus == GameStatus.WHITE_RESIGNED ||
-               gameStatus == GameStatus.BLACK_RESIGNED ||
-               gameStatus == GameStatus.WHITE_TIMEOUT ||
-               gameStatus == GameStatus.BLACK_TIMEOUT ||
-               gameStatus == GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL;
+        return gameStatus == GameStatus.CHECKMATE
+            || gameStatus == GameStatus.STALEMATE
+            || gameStatus == GameStatus.FIFTY_MOVE_RULE
+            || gameStatus == GameStatus.THREEFOLD_REPETITION
+            || gameStatus == GameStatus.INSUFFICIENT_MATERIAL
+            || gameStatus == GameStatus.WHITE_RESIGNED
+            || gameStatus == GameStatus.BLACK_RESIGNED
+            || gameStatus == GameStatus.WHITE_TIMEOUT
+            || gameStatus == GameStatus.BLACK_TIMEOUT
+            || gameStatus == GameStatus.TIMEOUT_VS_INSUFFICIENT_MATERIAL;
     }
 
     /**
@@ -368,10 +368,10 @@ public class GameState {
 
     @Override
     public String toString() {
-        return "GameState{" +
-                "currentPlayer=" + currentPlayerColor +
-                ", status=" + gameStatus +
-                ", moveCount=" + moveHistory.size() +
-                '}';
+        return "GameState{"
+                + "currentPlayer=" + currentPlayerColor
+                + ", status=" + gameStatus
+                + ", moveCount=" + moveHistory.size()
+                + '}';
     }
 }

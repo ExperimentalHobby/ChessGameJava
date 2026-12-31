@@ -69,7 +69,9 @@ public final class SquareView extends StackPane {
      *
      * @return {@link Position}
      */
-    public Position getPosition() { return position; }
+    public Position getPosition() {
+        return position;
+    }
 
     /**
      * このマスに駒と駒画像を設定する。既存の画像があれば置き換える。
@@ -101,9 +103,13 @@ public final class SquareView extends StackPane {
         }
     }
 
-    public Piece getPiece() { return piece; }
+    public Piece getPiece() {
+        return piece;
+    }
 
-    public boolean hasPiece() { return piece != null; }
+    public boolean hasPiece() {
+        return piece != null;
+    }
 
     /**
      * このマスをハイライト表示する。
@@ -155,7 +161,9 @@ public final class SquareView extends StackPane {
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnClickHandler(Runnable handler) { this.onClickHandler = handler; }
+    public void setOnClickHandler(Runnable handler) {
+        this.onClickHandler = handler;
+    }
 
     // MouseEventはsetOnMouseClickedのハンドラ型が要求する引数のため使用しないが省略できない
     @SuppressWarnings("PMD.UnusedFormalParameter")

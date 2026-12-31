@@ -48,7 +48,7 @@ public class FXLauncher {
             Path log = Path.of(System.getProperty("user.home"), "ChessGameFX-error.log");
             try (PrintWriter pw = new PrintWriter(Files.newBufferedWriter(log))) {
                 t.printStackTrace(pw);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) { }
         }
     }
 }

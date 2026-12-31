@@ -79,55 +79,71 @@ public final class ControlPanel extends VBox {
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnNewGame(Runnable handler) { newGameButton.setOnAction(e -> handler.run()); }
+    public void setOnNewGame(Runnable handler) {
+        newGameButton.setOnAction(e -> handler.run());
+    }
 
     /**
      * undo ボタンのアクションを設定する。
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnUndo(Runnable handler) { undoButton.setOnAction(e -> handler.run()); }
+    public void setOnUndo(Runnable handler) {
+        undoButton.setOnAction(e -> handler.run());
+    }
 
     /**
      * 投了ボタンのアクションを設定する。
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnResign(Runnable handler) { resignButton.setOnAction(e -> handler.run()); }
+    public void setOnResign(Runnable handler) {
+        resignButton.setOnAction(e -> handler.run());
+    }
 
     /**
      * PGN保存ボタンのアクションを設定する。
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnSavePgn(Runnable handler) { savePgnButton.setOnAction(e -> handler.run()); }
+    public void setOnSavePgn(Runnable handler) {
+        savePgnButton.setOnAction(e -> handler.run());
+    }
 
     /**
      * PGN読み込みボタンのアクションを設定する。
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnOpenPgn(Runnable handler) { openPgnButton.setOnAction(e -> handler.run()); }
+    public void setOnOpenPgn(Runnable handler) {
+        openPgnButton.setOnAction(e -> handler.run());
+    }
 
     /**
      * FENコピーボタンのアクションを設定する。
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnCopyFen(Runnable handler) { copyFenButton.setOnAction(e -> handler.run()); }
+    public void setOnCopyFen(Runnable handler) {
+        copyFenButton.setOnAction(e -> handler.run());
+    }
 
     /**
      * 終了ボタンのアクションを設定する。
      *
      * @param handler クリック時に実行する処理
      */
-    public void setOnQuit(Runnable handler) { quitButton.setOnAction(e -> handler.run()); }
+    public void setOnQuit(Runnable handler) {
+        quitButton.setOnAction(e -> handler.run());
+    }
 
     /**
      * undo ボタンの有効・無効を設定する。
      *
      * @param disabled true で無効化、false で有効化
      */
-    public void setUndoDisabled(boolean disabled) { undoButton.setDisable(disabled); }
+    public void setUndoDisabled(boolean disabled) {
+        undoButton.setDisable(disabled);
+    }
 
 }

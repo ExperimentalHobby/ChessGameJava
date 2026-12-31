@@ -173,9 +173,9 @@ public final class Move {
      * @return 捕獲・アンパッサン・捕獲昇格のいずれかであれば true
      */
     public boolean isCapture() {
-        return moveType == MoveType.CAPTURE ||
-               moveType == MoveType.EN_PASSANT ||
-               (moveType == MoveType.PROMOTION && capturedPieceType != null);
+        return moveType == MoveType.CAPTURE
+            || moveType == MoveType.EN_PASSANT
+            || (moveType == MoveType.PROMOTION && capturedPieceType != null);
     }
 
     /**
@@ -222,10 +222,10 @@ public final class Move {
             return false;
         }
         Move move = (Move) o;
-        return from.equals(move.from) &&
-               to.equals(move.to) &&
-               moveType == move.moveType &&
-               promotionPiece == move.promotionPiece;
+        return from.equals(move.from)
+            && to.equals(move.to)
+            && moveType == move.moveType
+            && promotionPiece == move.promotionPiece;
     }
 
     /**

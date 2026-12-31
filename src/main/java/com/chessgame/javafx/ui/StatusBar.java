@@ -62,14 +62,18 @@ public final class StatusBar extends HBox {
      *
      * @param status 表示するテキスト
      */
-    public void updateStatus(String status) { statusLabel.setText(status); }
+    public void updateStatus(String status) {
+        statusLabel.setText(status);
+    }
 
     /**
      * 手数ラベルを更新する。
      *
      * @param count 現在の手数
      */
-    public void updateMoveCount(int count) { moveCountLabel.setText("Moves: " + count); }
+    public void updateMoveCount(int count) {
+        moveCountLabel.setText("Moves: " + count);
+    }
 
     /**
      * 王手状態を表示する。テキストを赤色にする。

@@ -74,11 +74,26 @@ public class GameModeDialog {
         Button btnHard        = createButton("Human vs AI (Hard)");
         Button btnExpert      = createButton("Human vs AI (Expert)");
 
-        btnHumanVsHuman.setOnAction(e -> { choice[0] = 0; dialog.close(); });
-        btnEasy.setOnAction(e ->   { choice[0] = 1; dialog.close(); });
-        btnMedium.setOnAction(e -> { choice[0] = 2; dialog.close(); });
-        btnHard.setOnAction(e ->   { choice[0] = 3; dialog.close(); });
-        btnExpert.setOnAction(e -> { choice[0] = 4; dialog.close(); });
+        btnHumanVsHuman.setOnAction(e -> {
+            choice[0] = 0;
+            dialog.close();
+        });
+        btnEasy.setOnAction(e -> {
+            choice[0] = 1;
+            dialog.close();
+        });
+        btnMedium.setOnAction(e -> {
+            choice[0] = 2;
+            dialog.close();
+        });
+        btnHard.setOnAction(e -> {
+            choice[0] = 3;
+            dialog.close();
+        });
+        btnExpert.setOnAction(e -> {
+            choice[0] = 4;
+            dialog.close();
+        });
 
         HBox hbox = new HBox(10);
         hbox.setAlignment(Pos.CENTER);
@@ -109,8 +124,14 @@ public class GameModeDialog {
 
         Button btnWhite = createButton("白（先手）");
         Button btnBlack = createButton("黒（後手）");
-        btnWhite.setOnAction(e -> { choice[0] = 0; dialog.close(); });
-        btnBlack.setOnAction(e -> { choice[0] = 1; dialog.close(); });
+        btnWhite.setOnAction(e -> {
+            choice[0] = 0;
+            dialog.close();
+        });
+        btnBlack.setOnAction(e -> {
+            choice[0] = 1;
+            dialog.close();
+        });
 
         HBox hbox = new HBox(10);
         hbox.setAlignment(Pos.CENTER);
@@ -144,10 +165,22 @@ public class GameModeDialog {
         Button btnRapid     = createButton("Rapid（10分+5秒）");
         Button btnClassical = createButton("Classical（60分+30秒）");
 
-        btnUnlimited.setOnAction(e -> { choice[0] = 0; dialog.close(); });
-        btnBlitz.setOnAction(e ->     { choice[0] = 1; dialog.close(); });
-        btnRapid.setOnAction(e ->     { choice[0] = 2; dialog.close(); });
-        btnClassical.setOnAction(e -> { choice[0] = 3; dialog.close(); });
+        btnUnlimited.setOnAction(e -> {
+            choice[0] = 0;
+            dialog.close();
+        });
+        btnBlitz.setOnAction(e -> {
+            choice[0] = 1;
+            dialog.close();
+        });
+        btnRapid.setOnAction(e -> {
+            choice[0] = 2;
+            dialog.close();
+        });
+        btnClassical.setOnAction(e -> {
+            choice[0] = 3;
+            dialog.close();
+        });
 
         HBox hbox = new HBox(10);
         hbox.setAlignment(Pos.CENTER);
