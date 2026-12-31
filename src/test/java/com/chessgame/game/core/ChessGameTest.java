@@ -740,6 +740,7 @@ public class ChessGameTest {
         assertThat(game.isGameOver()).isTrue();
     }
 
+    /** 指し手を待たず、読み込んだ時点で引き分けになることを確かめる。 */
     @Test
     public void testFromFenWithSameColorBishopsOnlyIsInsufficientMaterial() {
         ChessGame fenGame = ChessGame.fromFen("8/8/8/8/8/8/8/k1K1B1B1 w - - 0 1",

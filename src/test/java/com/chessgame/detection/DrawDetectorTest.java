@@ -163,6 +163,7 @@ public class DrawDetectorTest {
         assertThat(detector.isInsufficientMaterial(board)).isTrue();
     }
 
+    /** c1 と f1 は異なる色のマス。2枚で両方の色に利くため、戦力不足にしない。 */
     @Test
     public void testSufficientMaterialTwoOppositeColorBishopsVsKing() {
         Board board = emptyBoard();
