@@ -96,28 +96,6 @@ public class MoveHistory {
         return Collections.unmodifiableList(new ArrayList<>(moves));
     }
 
-    /**
-     * 移動履歴を「1. e2e4 e7e5 2. ...」形式の文字列で返す。
-     *
-     * @return 棋譜文字列
-     */
-    public String getNotationString() {
-        StringBuilder sb = new StringBuilder();
-        int moveNumber = 1;
-
-        for (int i = 0; i < moves.size(); i += 2) {
-            sb.append(moveNumber).append(". ");
-            sb.append(moves.get(i).toString());
-
-            if (i + 1 < moves.size()) {
-                sb.append(" ").append(moves.get(i + 1).toString()).append(" ");
-            }
-            moveNumber++;
-        }
-
-        return sb.toString();
-    }
-
     @Override
     public String toString() {
         return "MoveHistory{" +

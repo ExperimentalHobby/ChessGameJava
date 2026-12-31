@@ -172,6 +172,54 @@ class InteractiveGameTest {
     }
 
     @Test
+    void movesCommandNumbersGameStartingWithBlack(@TempDir Path tempDir) throws IOException {
+        Path pgnFile = tempDir.resolve("black.pgn");
+        Files.writeString(pgnFile, "[SetUp \"1\"]\n"
+            + "[FEN \"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1\"]\n\n1... e5 *");
+
+        runWithInput("0\nload " + pgnFile + "\ng1f3\nmoves\nquit\n");
+
+        assertThat(capturedOutput.toString(StandardCharsets.UTF_8)).contains("1... e5 2. Nf3");
+    }
+
+    @Test
+    void movesCommandShowsPromotionPiece(@TempDir Path tempDir) throws IOException {
+        Path pgnFile = tempDir.resolve("promotion.pgn");
+        Files.writeString(pgnFile,
+            "[SetUp \"1\"]\n[FEN \"7k/4P3/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. e8=N *");
+
+        runWithInput("0\nload " + pgnFile + "\nmoves\nquit\n");
+
+        assertThat(capturedOutput.toString(StandardCharsets.UTF_8)).contains("1. e8=N");
+    }
+
+    @Test
+    void aiMoveIsAnnouncedInSanWithPromotionPiece() {
+        ChessGame promotionGame = ChessGame.fromFen("7k/4P3/8/8/8/8/8/4K3 w - - 0 1",
+            new PromotingAiPlayer(Color.WHITE), Player.human(Color.BLACK, "Black"));
+        InteractiveGame game = new InteractiveGame();
+        game.setGameForTesting(promotionGame);
+
+        game.executeAIMove();
+
+        assertThat(capturedOutput.toString(StandardCharsets.UTF_8)).contains("AI Move: e8=Q+");
+    }
+
+    /** クイーンへの昇格手を必ず選ぶ AI。 */
+    private static final class PromotingAiPlayer extends AIPlayer {
+        PromotingAiPlayer(Color color) {
+            super("AI", color, 1);
+        }
+
+        @Override
+        public Move selectMove(ChessGame game) {
+            return game.getAllAvailableMoves().stream()
+                .filter(move -> move.getPromotionPiece() == PieceType.QUEEN)
+                .findFirst().orElseThrow();
+        }
+    }
+
+    @Test
     void loadCommandWithNonexistentFileShowsErrorAndKeepsCurrentGame(@TempDir Path tempDir) {
         Path missingFile = tempDir.resolve("does-not-exist.pgn");
 

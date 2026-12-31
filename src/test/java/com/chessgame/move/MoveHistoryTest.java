@@ -80,18 +80,6 @@ public class MoveHistoryTest {
     }
 
     @Test
-    void notationStringFormatsMovePairs() {
-        history.addMove(Move.normal(Position.of("e2"), Position.of("e4")));
-        history.addMove(Move.normal(Position.of("e7"), Position.of("e5")));
-
-        String notation = history.getNotationString();
-
-        // "1. e2e4 e7e5 " の形式
-        assertThat(notation).startsWith("1. e2e4");
-        assertThat(notation).contains("e7e5");
-    }
-
-    @Test
     public void testToStringIncludesMovesAndSize() {
         MoveHistory history = new MoveHistory();
         history.addMove(Move.normal(Position.of("e2"), Position.of("e4")));
