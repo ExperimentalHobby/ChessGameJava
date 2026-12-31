@@ -177,6 +177,10 @@ public class FenCodec {
         Color sideToMove = parseSideToMove(parts.length > 1 ? parts[1] : "w");
 
         String castlingField = parts.length > 2 ? parts[2] : "-";
+        // 不明な文字を「権利なし」と読むと、誤記に気付かないまま対局が始まる
+        if (!castlingField.matches("-|K?Q?k?q?")) {
+            throw new IllegalArgumentException("FEN のキャスリング欄が不正です: " + castlingField);
+        }
         boolean whiteKingside = castlingField.indexOf('K') >= 0;
         boolean whiteQueenside = castlingField.indexOf('Q') >= 0;
         boolean blackKingside = castlingField.indexOf('k') >= 0;
@@ -185,10 +189,16 @@ public class FenCodec {
         Position enPassant = null;
         if (parts.length > 3 && !"-".equals(parts[3])) {
             enPassant = Position.of(parts[3]);
+            // 対象マスは直前に2マス進んだ相手のポーンが通過したマス（白番なら6段目、黒番なら3段目）
+            int targetRow = sideToMove == Color.WHITE ? 2 : 5;
+            if (enPassant.getRow() != targetRow) {
+                throw new IllegalArgumentException("FEN のアンパッサン対象マスの段が不正です: " + parts[3]);
+            }
         }
 
         int halfmove = parts.length > 4 ? parseCount(parts[4], "ハーフムーブクロック") : 0;
-        int fullmove = parts.length > 5 ? parseCount(parts[5], "フルムーブ番号") : 1;
+        // 仕様上は 1 以上だが、0 を出力する外部ツールがあるため 1 と読み替える
+        int fullmove = parts.length > 5 ? Math.max(1, parseCount(parts[5], "フルムーブ番号")) : 1;
 
         return new ParsedFen(board, sideToMove, whiteKingside, whiteQueenside,
             blackKingside, blackQueenside, enPassant, halfmove, fullmove);
@@ -214,7 +224,11 @@ public class FenCodec {
      */
     private static int parseCount(String field, String fieldName) {
         try {
-            return Integer.parseInt(field);
+            int count = Integer.parseInt(field);
+            if (count < 0) {
+                throw new IllegalArgumentException("FEN の" + fieldName + "が負の値です: " + field);
+            }
+            return count;
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
                 "FEN の" + fieldName + "が数値ではありません: " + field, e);
