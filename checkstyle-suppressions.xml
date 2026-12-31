@@ -4,19 +4,8 @@
     "https://checkstyle.org/dtds/suppressions_1_2.dtd">
 
 <!--
-    Issue #170 実装時点(2026-08-16)で検出済みだった既存指摘のベースライン抑制。
-    ここに列挙した(ファイル, チェック)の組み合わせのみを抑制し、新規追加コードや
-    このリストにない指摘は引き続きビルドを失敗させる。
-    将来該当ファイルの指摘を解消したら、このファイルからエントリを削除すること。
-    files はパス区切り文字の差(Windows \ / Unix /)を吸収する正規表現にしている。
+    Checkstyle の抑制リスト。現在は抑制なし。
+    指摘は抑制せずコードを直すのが原則。やむを得ず追加する場合は、理由をコメントに残すこと。
 -->
 <suppressions>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]game[/\\]core[/\\]ChessGame\.java" checks="VariableDeclarationUsageDistance"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]ChessGameApp\.java" checks="VariableDeclarationUsageDistance"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]dialog[/\\]GameModeDialog\.java" checks="VariableDeclarationUsageDistance"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]board[/\\]SwingChessBoardPanel\.java" checks="NeedBraces"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]ui[/\\]SwingChessGameFrame\.java" checks="NeedBraces"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]ui[/\\]SwingChessGameFrame\.java" checks="VariableDeclarationUsageDistance"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]ui[/\\]dialog[/\\]GameModeDialog\.java" checks="NeedBraces"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]ui[/\\]panel[/\\]ControlPanel\.java" checks="NeedBraces"/>
 </suppressions>

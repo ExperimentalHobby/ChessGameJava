@@ -574,7 +574,7 @@ public class ChessGame {
      */
     private void executeMoveOnBoard(Move move, Piece piece) {
         Board board = gameState.getBoard();
-        Position from = move.getFrom();
+        final Position from = move.getFrom();
         Position to = move.getTo();
 
         // 直前の手で設定されたアンパッサン対象は、次の手が実行された時点で必ず失効する
