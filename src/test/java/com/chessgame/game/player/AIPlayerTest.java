@@ -793,4 +793,37 @@ public class AIPlayerTest {
         assertThat(timeouts).hasSize(2);
         assertThat(timeouts.get(1)).isLessThanOrEqualTo(timeouts.get(0) - 400);
     }
+
+    /** Hard は取れる駒が無くても、昇格できるならクイーンに昇格する。 */
+    @Test
+    public void testHardPromotesToQueenWhenNothingCanBeCaptured() {
+        assertAlwaysPromotesToQueen(3, "8/P7/8/8/8/8/8/k1K5 w - - 0 1");
+    }
+
+    /** 昇格の増分（8点）は、ルークを取る手（5点）より優先する。 */
+    @Test
+    public void testHardPrefersPromotionOverCapturingRook() {
+        assertAlwaysPromotesToQueen(3, "4k3/P7/8/7r/8/8/8/4K2R w - - 0 1");
+    }
+
+    /** Python が使えず退避した Expert も、Hard と同じく昇格を評価する。 */
+    @Test
+    public void testExpertFallbackPromotesToQueen() {
+        System.setProperty("chess.ai.script", "ai/__no_such_script__.py");
+
+        assertAlwaysPromotesToQueen(4, "8/P7/8/8/8/8/8/k1K5 w - - 0 1");
+    }
+
+    /** 同点の手はランダムに選ぶため、繰り返し選ばせて常にクイーン昇格になることを確かめる。 */
+    private void assertAlwaysPromotesToQueen(int difficulty, String fen) {
+        ChessGame promoting = ChessGame.fromFen(fen,
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"));
+        AIPlayer ai = new AIPlayer("AI", Color.WHITE, difficulty);
+
+        for (int i = 0; i < 100; i++) {
+            Move move = ai.selectMove(promoting);
+
+            assertThat(move.getPromotionPiece()).as("選んだ手: %s", move).isEqualTo(PieceType.QUEEN);
+        }
+    }
 }
