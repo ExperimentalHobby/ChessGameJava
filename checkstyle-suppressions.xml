@@ -11,27 +11,9 @@
     files はパス区切り文字の差(Windows \ / Unix /)を吸収する正規表現にしている。
 -->
 <suppressions>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]board[/\\]model[/\\]Square\.java" checks="OperatorWrap"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]game[/\\]core[/\\]ChessGame\.java" checks="OperatorWrap"/>
     <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]game[/\\]core[/\\]ChessGame\.java" checks="VariableDeclarationUsageDistance"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]gamestate[/\\]model[/\\]GameState\.java" checks="OperatorWrap"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]asset[/\\]PieceRenderer\.java" checks="OneStatementPerLine"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]board[/\\]ChessBoardView\.java" checks="LeftCurly"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]board[/\\]ChessBoardView\.java" id="RightCurlyAlone"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]board[/\\]SquareView\.java" checks="LeftCurly"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]board[/\\]SquareView\.java" id="RightCurlyAlone"/>
     <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]ChessGameApp\.java" checks="VariableDeclarationUsageDistance"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]ControlPanel\.java" checks="LeftCurly"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]ControlPanel\.java" id="RightCurlyAlone"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]FXLauncher\.java" checks="WhitespaceAround"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]StatusBar\.java" checks="LeftCurly"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]StatusBar\.java" id="RightCurlyAlone"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]dialog[/\\]GameModeDialog\.java" checks="LeftCurly"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]dialog[/\\]GameModeDialog\.java" checks="OneStatementPerLine"/>
     <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]javafx[/\\]ui[/\\]dialog[/\\]GameModeDialog\.java" checks="VariableDeclarationUsageDistance"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]move[/\\]model[/\\]Move\.java" checks="OperatorWrap"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]move[/\\]model[/\\]MoveHistory\.java" checks="OperatorWrap"/>
-    <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]asset[/\\]PieceImageGenerator\.java" checks="OneStatementPerLine"/>
     <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]board[/\\]SwingChessBoardPanel\.java" checks="NeedBraces"/>
     <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]ui[/\\]SwingChessGameFrame\.java" checks="NeedBraces"/>
     <suppress files="src[/\\]main[/\\]java[/\\]com[/\\]chessgame[/\\]swing[/\\]ui[/\\]SwingChessGameFrame\.java" checks="VariableDeclarationUsageDistance"/>

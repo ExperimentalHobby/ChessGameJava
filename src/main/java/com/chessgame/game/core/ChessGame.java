@@ -1037,10 +1037,10 @@ public class ChessGame {
      */
     @Override
     public String toString() {
-        return "ChessGame{" +
-                "status=" + gameState.getGameStatus() +
-                ", currentPlayer=" + getCurrentPlayer() +
-                ", moveCount=" + gameState.getMoveCount() +
-                '}';
+        return "ChessGame{"
+                + "status=" + gameState.getGameStatus()
+                + ", currentPlayer=" + getCurrentPlayer()
+                + ", moveCount=" + gameState.getMoveCount()
+                + '}';
     }
 }

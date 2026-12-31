@@ -165,12 +165,24 @@ public class PieceRenderer {
 
         gc.setLineWidth(2.0);
         switch (type) {
-            case KING:   drawKing(gc, fill, stroke);   break;
-            case QUEEN:  drawQueen(gc, fill, stroke);  break;
-            case ROOK:   drawRook(gc, fill, stroke);   break;
-            case BISHOP: drawBishop(gc, fill, stroke); break;
-            case KNIGHT: drawKnight(gc, fill, stroke); break;
-            default:     drawPawn(gc, fill, stroke);   break;
+            case KING:
+                drawKing(gc, fill, stroke);
+                break;
+            case QUEEN:
+                drawQueen(gc, fill, stroke);
+                break;
+            case ROOK:
+                drawRook(gc, fill, stroke);
+                break;
+            case BISHOP:
+                drawBishop(gc, fill, stroke);
+                break;
+            case KNIGHT:
+                drawKnight(gc, fill, stroke);
+                break;
+            default:
+                drawPawn(gc, fill, stroke);
+                break;
         }
     }
 
@@ -195,11 +207,15 @@ public class PieceRenderer {
         double[] xs = {CX - 20, CX - 15, CX - 7, CX, CX + 7, CX + 15, CX + 20, CX + 11, CX, CX - 11};
         double[] ys = {18, 40, 28, 40, 28, 40, 18, 49, 49, 49};
         gc.setFill(fill);
-        gc.fillOval(CX - 20, 9, 9, 9); gc.fillOval(CX - 5, 6, 10, 10); gc.fillOval(CX + 11, 9, 9, 9);
+        gc.fillOval(CX - 20, 9, 9, 9);
+        gc.fillOval(CX - 5, 6, 10, 10);
+        gc.fillOval(CX + 11, 9, 9, 9);
         gc.fillPolygon(xs, ys, 10);
         gc.fillOval(CX - 11, 46, 22, 10);
         gc.setStroke(stroke);
-        gc.strokeOval(CX - 20, 9, 9, 9); gc.strokeOval(CX - 5, 6, 10, 10); gc.strokeOval(CX + 11, 9, 9, 9);
+        gc.strokeOval(CX - 20, 9, 9, 9);
+        gc.strokeOval(CX - 5, 6, 10, 10);
+        gc.strokeOval(CX + 11, 9, 9, 9);
         gc.strokePolygon(xs, ys, 10);
         gc.strokeOval(CX - 11, 46, 22, 10);
     }
@@ -207,11 +223,15 @@ public class PieceRenderer {
     /** ルークを幾何学図形で描画する。 */
     private static void drawRook(GraphicsContext gc, javafx.scene.paint.Color fill, javafx.scene.paint.Color stroke) {
         gc.setFill(fill);
-        gc.fillRect(CX - 15, 10, 9, 9); gc.fillRect(CX - 4, 10, 9, 9); gc.fillRect(CX + 7, 10, 9, 9);
+        gc.fillRect(CX - 15, 10, 9, 9);
+        gc.fillRect(CX - 4, 10, 9, 9);
+        gc.fillRect(CX + 7, 10, 9, 9);
         gc.fillRect(CX - 15, 17, 30, 31);
         gc.fillOval(CX - 13, 45, 26, 10);
         gc.setStroke(stroke);
-        gc.strokeRect(CX - 15, 10, 9, 9); gc.strokeRect(CX - 4, 10, 9, 9); gc.strokeRect(CX + 7, 10, 9, 9);
+        gc.strokeRect(CX - 15, 10, 9, 9);
+        gc.strokeRect(CX - 4, 10, 9, 9);
+        gc.strokeRect(CX + 7, 10, 9, 9);
         gc.strokeRect(CX - 15, 17, 30, 31);
         gc.strokeOval(CX - 13, 45, 26, 10);
     }
@@ -240,8 +260,10 @@ public class PieceRenderer {
         gc.setStroke(stroke);
         gc.strokePolygon(xs, ys, 8);
         gc.strokeOval(CX - 13, 45, 26, 10);
-        gc.setFill(fill); gc.fillOval(CX + 3, 17, 5, 5);
-        gc.setStroke(stroke); gc.strokeOval(CX + 3, 17, 5, 5);
+        gc.setFill(fill);
+        gc.fillOval(CX + 3, 17, 5, 5);
+        gc.setStroke(stroke);
+        gc.strokeOval(CX + 3, 17, 5, 5);
     }
 
     /** ポーンを幾何学図形で描画する。 */

@@ -222,12 +222,24 @@ public class PieceImageGenerator {
         g.fillOval(9, 11, IMAGE_SIZE - 14, IMAGE_SIZE - 14);
 
         switch (type) {
-            case KING:   drawKing(g, fill, stroke);   break;
-            case QUEEN:  drawQueen(g, fill, stroke);  break;
-            case ROOK:   drawRook(g, fill, stroke);   break;
-            case BISHOP: drawBishop(g, fill, stroke); break;
-            case KNIGHT: drawKnight(g, fill, stroke); break;
-            case PAWN:   drawPawn(g, fill, stroke);   break;
+            case KING:
+                drawKing(g, fill, stroke);
+                break;
+            case QUEEN:
+                drawQueen(g, fill, stroke);
+                break;
+            case ROOK:
+                drawRook(g, fill, stroke);
+                break;
+            case BISHOP:
+                drawBishop(g, fill, stroke);
+                break;
+            case KNIGHT:
+                drawKnight(g, fill, stroke);
+                break;
+            case PAWN:
+                drawPawn(g, fill, stroke);
+                break;
             default: break; // PieceTypeの全値を網羅済み。defaultは将来の列挙値追加への防御
         }
     }
@@ -242,7 +254,8 @@ public class PieceImageGenerator {
         g.fillOval(cx - 10, 48, 20, 9);
         g.fillRect(cx - 2, 10, 5, 20);
         g.fillRect(cx - 10, 16, 20, 5);
-        g.setColor(stroke); g.setStroke(STROKE);
+        g.setColor(stroke);
+        g.setStroke(STROKE);
         g.drawRoundRect(cx - 13, 29, 26, 22, 8, 8);
         g.drawOval(cx - 10, 48, 20, 9);
         g.drawRect(cx - 2, 10, 5, 20);
@@ -253,36 +266,52 @@ public class PieceImageGenerator {
     private static void drawQueen(Graphics2D g, java.awt.Color fill, java.awt.Color stroke) {
         int cx = IMAGE_SIZE / 2;
         g.setColor(fill);
-        g.fillOval(cx - 20, 9, 9, 9); g.fillOval(cx - 5, 6, 10, 10); g.fillOval(cx + 11, 9, 9, 9);
+        g.fillOval(cx - 20, 9, 9, 9);
+        g.fillOval(cx - 5, 6, 10, 10);
+        g.fillOval(cx + 11, 9, 9, 9);
         int[] xs = {cx - 20, cx - 15, cx - 7, cx, cx + 7, cx + 15, cx + 20, cx + 11, cx, cx - 11};
         int[] ys = {18, 40, 28, 40, 28, 40, 18, 49, 49, 49};
         g.fillPolygon(xs, ys, 10);
         g.fillOval(cx - 11, 46, 22, 10);
-        g.setColor(stroke); g.setStroke(STROKE);
-        g.drawOval(cx - 20, 9, 9, 9); g.drawOval(cx - 5, 6, 10, 10); g.drawOval(cx + 11, 9, 9, 9);
-        g.drawPolygon(xs, ys, 10); g.drawOval(cx - 11, 46, 22, 10);
+        g.setColor(stroke);
+        g.setStroke(STROKE);
+        g.drawOval(cx - 20, 9, 9, 9);
+        g.drawOval(cx - 5, 6, 10, 10);
+        g.drawOval(cx + 11, 9, 9, 9);
+        g.drawPolygon(xs, ys, 10);
+        g.drawOval(cx - 11, 46, 22, 10);
     }
 
     /** ルークを幾何学図形で描画する。 */
     private static void drawRook(Graphics2D g, java.awt.Color fill, java.awt.Color stroke) {
         int cx = IMAGE_SIZE / 2;
         g.setColor(fill);
-        g.fillRect(cx - 15, 10, 9, 9); g.fillRect(cx - 4, 10, 9, 9); g.fillRect(cx + 7, 10, 9, 9);
-        g.fillRect(cx - 15, 17, 30, 31); g.fillOval(cx - 13, 45, 26, 10);
-        g.setColor(stroke); g.setStroke(STROKE);
-        g.drawRect(cx - 15, 10, 9, 9); g.drawRect(cx - 4, 10, 9, 9); g.drawRect(cx + 7, 10, 9, 9);
-        g.drawRect(cx - 15, 17, 30, 31); g.drawOval(cx - 13, 45, 26, 10);
+        g.fillRect(cx - 15, 10, 9, 9);
+        g.fillRect(cx - 4, 10, 9, 9);
+        g.fillRect(cx + 7, 10, 9, 9);
+        g.fillRect(cx - 15, 17, 30, 31);
+        g.fillOval(cx - 13, 45, 26, 10);
+        g.setColor(stroke);
+        g.setStroke(STROKE);
+        g.drawRect(cx - 15, 10, 9, 9);
+        g.drawRect(cx - 4, 10, 9, 9);
+        g.drawRect(cx + 7, 10, 9, 9);
+        g.drawRect(cx - 15, 17, 30, 31);
+        g.drawOval(cx - 13, 45, 26, 10);
     }
 
     /** ビショップを幾何学図形で描画する。 */
     private static void drawBishop(Graphics2D g, java.awt.Color fill, java.awt.Color stroke) {
         int cx = IMAGE_SIZE / 2;
         g.setColor(fill);
-        g.fillOval(cx - 5, 7, 10, 10); g.fillOval(cx - 10, 15, 20, 13);
+        g.fillOval(cx - 5, 7, 10, 10);
+        g.fillOval(cx - 10, 15, 20, 13);
         g.fillPolygon(new int[]{cx - 13, cx, cx + 13}, new int[]{25, 49, 25}, 3);
         g.fillOval(cx - 13, 45, 26, 10);
-        g.setColor(stroke); g.setStroke(STROKE);
-        g.drawOval(cx - 5, 7, 10, 10); g.drawOval(cx - 10, 15, 20, 13);
+        g.setColor(stroke);
+        g.setStroke(STROKE);
+        g.drawOval(cx - 5, 7, 10, 10);
+        g.drawOval(cx - 10, 15, 20, 13);
         g.drawPolygon(new int[]{cx - 13, cx, cx + 13}, new int[]{25, 49, 25}, 3);
         g.drawOval(cx - 13, 45, 26, 10);
     }
@@ -293,12 +322,17 @@ public class PieceImageGenerator {
         g.setColor(fill);
         int[] xs = {cx - 11, cx - 15, cx - 11, cx - 5, cx + 13, cx + 15, cx + 11, cx + 7};
         int[] ys = {49, 28, 13, 7, 15, 28, 49, 49};
-        g.fillPolygon(xs, ys, 8); g.fillOval(cx - 13, 45, 26, 10);
-        g.setColor(stroke); g.setStroke(STROKE);
-        g.drawPolygon(xs, ys, 8); g.drawOval(cx - 13, 45, 26, 10);
+        g.fillPolygon(xs, ys, 8);
+        g.fillOval(cx - 13, 45, 26, 10);
+        g.setColor(stroke);
+        g.setStroke(STROKE);
+        g.drawPolygon(xs, ys, 8);
+        g.drawOval(cx - 13, 45, 26, 10);
         // eye
-        g.setColor(fill); g.fillOval(cx + 3, 17, 5, 5);
-        g.setColor(stroke); g.drawOval(cx + 3, 17, 5, 5);
+        g.setColor(fill);
+        g.fillOval(cx + 3, 17, 5, 5);
+        g.setColor(stroke);
+        g.drawOval(cx + 3, 17, 5, 5);
     }
 
     /** ポーンを幾何学図形で描画する。 */
@@ -308,7 +342,8 @@ public class PieceImageGenerator {
         g.fillOval(cx - 9, 10, 18, 18);
         g.fillPolygon(new int[]{cx - 11, cx, cx + 11}, new int[]{26, 43, 26}, 3);
         g.fillOval(cx - 13, 39, 26, 14);
-        g.setColor(stroke); g.setStroke(STROKE);
+        g.setColor(stroke);
+        g.setStroke(STROKE);
         g.drawOval(cx - 9, 10, 18, 18);
         g.drawPolygon(new int[]{cx - 11, cx, cx + 11}, new int[]{26, 43, 26}, 3);
         g.drawOval(cx - 13, 39, 26, 14);

@@ -98,9 +98,9 @@ public class MoveHistory {
 
     @Override
     public String toString() {
-        return "MoveHistory{" +
-                "moves=" + moves +
-                ", size=" + moves.size() +
-                '}';
+        return "MoveHistory{"
+                + "moves=" + moves
+                + ", size=" + moves.size()
+                + '}';
     }
 }
