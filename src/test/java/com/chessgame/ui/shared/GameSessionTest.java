@@ -138,4 +138,20 @@ class GameSessionTest {
         assertThat(view.undoEnabled).isFalse();
         assertThat(view.resignEnabled).isFalse();
     }
+
+    // 2手戻しの途中で一時的に AI の手番になるため、そこで予約した手番が残らないことを確かめる
+    @Test
+    void undoingTwoPliesLeavesNoAiTurnScheduled() {
+        final ChessGame game = startAndReachSecondAiTurn();
+        scheduler.delayed.get(1).run();
+        scheduler.background.get(1).run();
+
+        session.undo();
+
+        assertThat(game.getMoveHistory().size()).isEqualTo(1);
+        // 3件目以降は戻す途中で予約されたもの
+        assertThat(scheduler.delayed.subList(2, scheduler.delayed.size()))
+            .allSatisfy(task -> assertThat(task.cancelled).isTrue());
+        assertThat(view.undoEnabled).isTrue();
+    }
 }

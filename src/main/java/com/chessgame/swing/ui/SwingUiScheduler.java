@@ -18,6 +18,7 @@ package com.chessgame.swing.ui;
 
 import com.chessgame.ui.shared.UiScheduler;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.SwingWorker;
@@ -43,6 +44,7 @@ final class SwingUiScheduler implements UiScheduler {
 
     @Override
     public <T> Task background(Supplier<T> work, Consumer<T> onSuccess, Runnable onFailure) {
+        AtomicBoolean cancelled = new AtomicBoolean();
         SwingWorker<T, Void> worker = new SwingWorker<>() {
             @Override
             protected T doInBackground() {
@@ -51,8 +53,9 @@ final class SwingUiScheduler implements UiScheduler {
 
             @Override
             protected void done() {
-                // SwingWorker はキャンセル後も done() を呼ぶため、ここで打ち切る
-                if (isCancelled()) {
+                // SwingWorker はキャンセル後も done() を呼ぶ。また処理が終わった後の cancel() は
+                // isCancelled() に反映されないため、自前のフラグで打ち切る
+                if (cancelled.get()) {
                     return;
                 }
                 T result;
@@ -66,6 +69,9 @@ final class SwingUiScheduler implements UiScheduler {
             }
         };
         worker.execute();
-        return () -> worker.cancel(true);
+        return () -> {
+            cancelled.set(true);
+            worker.cancel(true);
+        };
     }
 }

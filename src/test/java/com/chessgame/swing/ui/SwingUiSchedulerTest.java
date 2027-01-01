@@ -42,13 +42,45 @@ class SwingUiSchedulerTest {
 
     @Test
     void runsDelayedActionOnce() throws InterruptedException {
-        scheduler.after(1, () -> {
+        UiScheduler.Task task = scheduler.after(1, () -> {
             calls.add("after");
             done.countDown();
         });
 
-        assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
+        try {
+            assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
+            // 繰り返しタイマーなら、この間に2回目が呼ばれる
+            Thread.sleep(200);
+            SwingUtilities.invokeAndWait(() -> { });
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            task.cancel();
+        }
         assertThat(calls).containsExactly("after");
+    }
+
+    // 処理は終わったが結果の受け取りがまだ EDT の待ち行列にある、という隙間でのキャンセル
+    @Test
+    void callsNothingWhenCancelledAfterTheWorkFinished() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            CountDownLatch finished = new CountDownLatch(1);
+            UiScheduler.Task task = scheduler.background(() -> {
+                finished.countDown();
+                return "stale";
+            }, calls::add, () -> calls.add("failed"));
+            try {
+                finished.await();
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            task.cancel();
+        });
+        Thread.sleep(200);
+        SwingUtilities.invokeAndWait(() -> { });
+
+        assertThat(calls).isEmpty();
     }
 
     @Test

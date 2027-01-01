@@ -118,7 +118,10 @@ public final class GameSession implements GameObserver {
             return false;
         }
         cancelAiTurn();
-        boolean undone = GameUndo.undo(game, aiGame);
+        final boolean undone = GameUndo.undo(game, aiGame);
+        // 2手戻す途中の通知で AI の手番が予約されるため、戻し終えた局面で決め直す
+        cancelAiTurn();
+        scheduleAiTurn();
         updateButtons();
         return undone;
     }
@@ -173,6 +176,11 @@ public final class GameSession implements GameObserver {
 
     // Python サブプロセスを待つ難易度4は数秒以上かかるため、UI スレッドの外で選ばせる
     private void think() {
+        if (!isAiTurn()) {
+            pendingAi = null;
+            updateButtons();
+            return;
+        }
         ChessGame gameAtStart = game;
         AIPlayer ai = (AIPlayer) game.getCurrentPlayer();
         pendingAi = scheduler.background(() -> ai.selectMove(gameAtStart),

@@ -17,11 +17,13 @@
 package com.chessgame.javafx.ui;
 
 import com.chessgame.ui.shared.UiScheduler;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.util.Duration;
 
 /** {@link UiScheduler} の JavaFX 実装。コールバックは JavaFX Application Thread で呼ばれる。 */
@@ -37,6 +39,16 @@ final class FxUiScheduler implements UiScheduler {
 
     @Override
     public UiScheduler.Task after(int millis, Runnable action) {
+        // 遅延0の PauseTransition は play() の中で実行されるため、取り消し口を返した後に回す
+        if (millis <= 0) {
+            AtomicBoolean cancelled = new AtomicBoolean();
+            Platform.runLater(() -> {
+                if (!cancelled.get()) {
+                    action.run();
+                }
+            });
+            return () -> cancelled.set(true);
+        }
         PauseTransition delay = new PauseTransition(Duration.millis(millis));
         delay.setOnFinished(e -> action.run());
         delay.play();
