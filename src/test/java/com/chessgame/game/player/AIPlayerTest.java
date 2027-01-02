@@ -843,6 +843,42 @@ public class AIPlayerTest {
         assertAlwaysPromotesToQueen(4, "8/P7/8/8/8/8/8/k1K5 w - - 0 1");
     }
 
+    /** 取れる駒が無くても、1手で詰ませられるなら詰ませる。 */
+    @Test
+    public void testHardPlaysMateInOne() {
+        ChessGame mating = ChessGame.fromFen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1",
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"));
+        AIPlayer ai = new AIPlayer("AI", Color.WHITE, 3);
+
+        for (int i = 0; i < 20; i++) {
+            assertThat(ai.selectMove(mating).getTo()).isEqualTo(Position.of("a8"));
+        }
+    }
+
+    /** 先読みは盤面のコピーで行い、対局中の盤面は変えない。 */
+    @Test
+    public void testHardDoesNotChangeBoardWhileSearching() {
+        String before = game.getBoard().toString();
+        String fen = game.toFen();
+
+        new AIPlayer("AI", Color.WHITE, 3).selectMove(game);
+
+        assertThat(game.getBoard().toString()).isEqualTo(before);
+        assertThat(game.toFen()).isEqualTo(fen);
+    }
+
+    /** 取り返されて損になる駒は取らない。 */
+    @Test
+    public void testHardDoesNotTakeDefendedPawnWithQueen() {
+        ChessGame defended = ChessGame.fromFen("4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1",
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"));
+        AIPlayer ai = new AIPlayer("AI", Color.WHITE, 3);
+
+        for (int i = 0; i < 20; i++) {
+            assertThat(ai.selectMove(defended).getTo()).isNotEqualTo(Position.of("d5"));
+        }
+    }
+
     /** 同点の手はランダムに選ぶため、繰り返し選ばせて常にクイーン昇格になることを確かめる。 */
     private void assertAlwaysPromotesToQueen(int difficulty, String fen) {
         ChessGame promoting = ChessGame.fromFen(fen,

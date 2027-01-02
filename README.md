@@ -456,7 +456,7 @@ AI の着手選択ロジック・Java↔Pythonプロトコル・エンジン内�
 |--------|--------|------|
 | 1 (Easy) | Human vs AI（Easy） | ランダムな合法手 |
 | 2 (Medium) | Human vs AI（Medium） | 駒取りを優先、次いでランダム |
-| 3 (Hard) | Human vs AI（Hard） | 最善手を素材評価で選択（1手読み） |
+| 3 (Hard) | Human vs AI（Hard） | 駒の価値で評価する alpha-beta 探索（最大3手先 + 駒取りの延長） |
 | 4 (Expert) | Human vs AI（Expert） | minimax + alpha-beta + 静止探索 + 反復深化 + 置換表（既定深さ3、マテリアル + PST 評価。水平線効果を静止探索で緩和） |
 
 #### AI の着手選択（Python ブリッジ）
@@ -466,7 +466,7 @@ Python が利用できない／連携に失敗した場合は難易度3相当の
 Python が無い環境でもそのまま動作する。
 
 - **難易度1〜3** — Java 実装のみ（Python は使わない）。
-- **難易度4** — [`ai/engine.py`](ai/engine.py): 盤面を FEN で渡し、minimax（negamax） + alpha-beta + 静止探索に反復深化（iterative deepening）と置換表（transposition table、Zobrist ハッシュ）を組み合わせた自己完結エンジンから、最善手を UCI（例 `e2e4`）で受け取る。フォールバックは難易度3相当（1手読み）。move-gen の正しさは perft、Java ルールとの整合性は `AiEngineParityTest` で担保する。
+- **難易度4** — [`ai/engine.py`](ai/engine.py): 盤面を FEN で渡し、minimax（negamax） + alpha-beta + 静止探索に反復深化（iterative deepening）と置換表（transposition table、Zobrist ハッシュ）を組み合わせた自己完結エンジンから、最善手を UCI（例 `e2e4`）で受け取る。フォールバックは難易度3相当の Java 探索。move-gen の正しさは perft、Java ルールとの整合性は `AiEngineParityTest` で担保する。
 
 | 設定（システムプロパティ / 環境変数） | 既定値 | 用途 |
 |---|---|---|
