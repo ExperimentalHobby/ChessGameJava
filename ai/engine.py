@@ -290,6 +290,8 @@ def make_move(state, move):
     castling = set(state.castling)
     new_ep = None
 
+    # 50手ルールの手数はポーンの移動と駒取りで数え直す（アンパッサンはポーンの移動に含まれる）
+    halfmove = 0 if pt == 'P' or board[to] is not None else state.halfmove + 1
     board[to] = piece
     board[frm] = None
 
@@ -341,7 +343,7 @@ def make_move(state, move):
             castling.discard(right)
 
     fullmove = state.fullmove + (0 if state.white_to_move else 1)
-    return State(board, not state.white_to_move, castling, new_ep, 0, fullmove)
+    return State(board, not state.white_to_move, castling, new_ep, halfmove, fullmove)
 
 
 def in_check(state):
@@ -524,11 +526,21 @@ def zobrist_hash(state):
     return h
 
 
+def tt_key(state):
+    """置換表のキーを返す。
+
+    同じ盤面でもハーフムーブ数で評価が変わる（50手ルール）ため、ハッシュに手数を添える。
+    """
+    return zobrist_hash(state), state.halfmove
+
+
 # ---------------------------------------------------------------------------
 # 探索（negamax + alpha-beta）
 # ---------------------------------------------------------------------------
 
 MATE = 1_000_000
+# 50手ルールが成立するハーフムーブ数
+FIFTY_MOVE_HALFMOVES = 100
 INF = 10_000_000
 # 詰みスコア（±(MATE - ply)）かどうかの判定しきい値。探索 ply がこれを超えることはない
 MATE_THRESHOLD = MATE - 1000
@@ -646,15 +658,20 @@ class SearchContext:
 def negamax(state, depth, alpha, beta, ply, ctx):
     """negamax + alpha-beta。手番側から見た最善評価値を返す。
 
-    ctx は置換表(ctx.tt: {zobrist_hash: (depth, score, flag, best_move)})と
+    ctx は置換表(ctx.tt: {tt_key(state): (depth, score, flag, best_move)})と
     時間予算を束ねた SearchContext。tt は1回の探索（1回の best_move/search_value
     呼び出し）を通じて使い回すことで、手順を入れ替えただけの同一局面
     （トランスポジション）の再探索を避ける。時間切れ時は _SearchTimeout を
     呼び出し元（反復深化ループ）まで伝播させ、当該イテレーションを破棄させる。
     """
     ctx.check_time()
+    if state.halfmove >= FIFTY_MOVE_HALFMOVES:
+        # 詰みは50手ルールに優先する
+        if in_check(state) and not legal_moves(state):
+            return -MATE + ply
+        return 0
     alpha_orig = alpha
-    key = zobrist_hash(state)
+    key = tt_key(state)
     entry = ctx.tt.get(key)
     tt_move = None
     if entry is not None:
