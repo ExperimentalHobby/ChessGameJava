@@ -794,6 +794,35 @@ public class AIPlayerTest {
         assertThat(timeouts.get(1)).isLessThanOrEqualTo(timeouts.get(0) - 400);
     }
 
+    /** エンジンへのリクエストには、千日手の判定に使う過去の局面が入る。 */
+    @Test
+    public void testEngineRequestContainsRepetitionHistory() {
+        ChessGame played = ChessGame.createTwoPlayerGame("White", "Black");
+        final String start = played.toFen();
+        played.makeMove(Position.of("g1"), Position.of("f3"));
+        final String afterFirst = played.toFen();
+        played.makeMove(Position.of("g8"), Position.of("f6"));
+        List<String> requests = new ArrayList<>();
+        AIPlayer ai = new AIPlayer("AI", Color.WHITE, 4) {
+            @Override
+            List<String> pythonCommands() {
+                return List.of("py");
+            }
+
+            @Override
+            PythonRun runPython(String pythonCommand, String scriptPath, String requestJson,
+                                long timeoutMillis) {
+                requests.add(requestJson);
+                return PythonRun.FAILED;
+            }
+        };
+
+        ai.selectMove(played);
+
+        assertThat(requests).hasSize(1);
+        assertThat(requests.get(0)).contains("\"history\":[\"" + start + "\",\"" + afterFirst + "\"]");
+    }
+
     /** Hard は取れる駒が無くても、昇格できるならクイーンに昇格する。 */
     @Test
     public void testHardPromotesToQueenWhenNothingCanBeCaptured() {

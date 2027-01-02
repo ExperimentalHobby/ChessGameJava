@@ -8,6 +8,7 @@ stdin から 1 件の JSON を読み取り、難易度4（Expert）の最善手�
     入力 {"difficulty": 4, "depth": 3, "fen": "<FEN>", "timeout": 20}
     出力 最善手の UCI 文字列（例 e2e4 / e7e8q、合法手が無い場合は空行）
     timeout（省略可、秒）: 指定時は反復深化がその時間予算内で自発的に打ち切る
+    history（省略可）: 現在より前に対局で現れた局面の FEN の配列。千日手の判定に使う
 
 整合性テスト用コマンド:
     入力 {"command": "movegen", "fen": "<FEN>"}
@@ -35,7 +36,7 @@ def main():
     import engine
     depth = data.get("depth", 3)
     timeout_seconds = data.get("timeout")
-    move = engine.best_move(data["fen"], depth, timeout_seconds)
+    move = engine.best_move(data["fen"], depth, timeout_seconds, data.get("history", []))
     print(move if move else "")
 
 

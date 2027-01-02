@@ -11,6 +11,7 @@ Java の ChessGame から FEN を受け取り、合法手生成・評価・探�
 """
 import random
 import time
+from collections import Counter
 
 STARTPOS = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -534,6 +535,19 @@ def tt_key(state):
     return zobrist_hash(state), state.halfmove
 
 
+def repetition_key(state):
+    """千日手の判定で同じ局面かを比べるキーを返す。
+
+    アンパッサン対象は実際に取れる場合だけ区別する（FIDE 9.2.3）。2マス前進の直後は
+    常に対象マスが設定されるため、そのままだと同じ局面への復帰を数え損ねる。
+    """
+    key = zobrist_hash(state)
+    if state.ep is not None and not any(
+            to == state.ep and state.board[frm].upper() == 'P' for frm, to, _promo in legal_moves(state)):
+        key ^= ZOBRIST_EP_FILE[state.ep % 8]
+    return key
+
+
 # ---------------------------------------------------------------------------
 # 探索（negamax + alpha-beta）
 # ---------------------------------------------------------------------------
@@ -636,13 +650,19 @@ class _SearchTimeout(Exception):
 class SearchContext:
     """1回の探索（反復深化の全イテレーションを含む）を通じて共有する状態。"""
 
-    __slots__ = ("deadline", "nodes", "tt")
+    __slots__ = ("deadline", "history", "nodes", "path", "tt")
 
-    def __init__(self, tt, deadline):
-        """置換表 tt と探索の締め切り時刻 deadline（time.monotonic() 基準）を保持する。"""
+    def __init__(self, tt, deadline, history=()):
+        """置換表 tt と探索の締め切り時刻 deadline（time.monotonic() 基準）を保持する。
+
+        history は現在の局面より前に対局で現れた局面の FEN。
+        """
         self.tt = tt
         self.deadline = deadline
         self.nodes = 0
+        self.history = Counter(repetition_key(parse_fen(fen)) for fen in history)
+        # 探索の根から現在のノードまでに現れた局面
+        self.path = set()
 
     def check_time(self):
         """一定ノード数ごとに時間切れを確認し、超過していれば例外を送出する。
@@ -669,6 +689,10 @@ def negamax(state, depth, alpha, beta, ply, ctx):
         # 詰みは50手ルールに優先する
         if in_check(state) and not legal_moves(state):
             return -MATE + ply
+        return 0
+    position = repetition_key(state)
+    # 対局で2回現れた局面に戻る（3回目）か、探索の手順内で繰り返せば千日手として引き分け
+    if position in ctx.path or (ply > 0 and ctx.history[position] >= 2):
         return 0
     alpha_orig = alpha
     key = tt_key(state)
@@ -700,14 +724,18 @@ def negamax(state, depth, alpha, beta, ply, ctx):
     moves.sort(key=lambda m: (m == tt_move, _order_key(state, m)), reverse=True)
     best = -INF
     best_move_found = None
-    for mv in moves:
-        score = -negamax(make_move(state, mv), depth - 1, -beta, -alpha, ply + 1, ctx)
-        if score > best:
-            best = score
-            best_move_found = mv
-        alpha = max(alpha, best)
-        if alpha >= beta:
-            break
+    ctx.path.add(position)
+    try:
+        for mv in moves:
+            score = -negamax(make_move(state, mv), depth - 1, -beta, -alpha, ply + 1, ctx)
+            if score > best:
+                best = score
+                best_move_found = mv
+            alpha = max(alpha, best)
+            if alpha >= beta:
+                break
+    finally:
+        ctx.path.discard(position)
 
     if best <= alpha_orig:
         flag = TT_UPPERBOUND
@@ -739,8 +767,10 @@ def _search_root(state, moves, depth, ctx):
     return best
 
 
-def best_move(fen, depth, timeout_seconds=None):
+def best_move(fen, depth, timeout_seconds=None, history=()):
     """FEN の局面で最善手を UCI 文字列で返す。合法手が無ければ None。
+
+    history は現在の局面より前に対局で現れた局面の FEN（千日手の判定に使う）。
 
     深さ1から depth まで反復深化(iterative deepening)で探索する。
     timeout_seconds 指定時は時間予算の90%を内部の締切とし（Java側の外部killより
@@ -760,7 +790,8 @@ def best_move(fen, depth, timeout_seconds=None):
     best_uci = move_to_uci(moves[0])
 
     for current_depth in range(1, depth + 1):
-        ctx = SearchContext(tt, deadline)
+        ctx = SearchContext(tt, deadline, history)
+        ctx.path.add(repetition_key(state))
         try:
             iteration_best = _search_root(state, moves, current_depth, ctx)
         except _SearchTimeout:

@@ -2,6 +2,7 @@
 
 実行: py -m unittest discover -s ai -p "test_*.py"
 """
+import re
 import time
 import unittest
 from unittest import mock
@@ -353,6 +354,72 @@ class FiftyMoveRuleTest(unittest.TestCase):
         """優勢な側は、引き分けを避けて手数を数え直す手を選ぶ。"""
         # 手数99の優勢側は、引き分けになる手ではなくポーンを進めて数え直す
         self.assertEqual(engine.best_move("4k3/8/8/8/8/8/P7/3QK3 w - - 99 80", 2)[:2], "a2")
+
+
+def after(fen, uci):
+    """fen の局面で uci の手を指した後の State を返す。"""
+    state = engine.parse_fen(fen)
+    move = next(m for m in engine.legal_moves(state) if engine.move_to_uci(m) == uci)
+    return engine.make_move(state, move)
+
+
+def to_fen(state):
+    """State の駒配置と手番を FEN にする（キャスリング権とアンパッサンが無い局面用）。"""
+    rows = []
+    for row in range(8):
+        text = ''.join(state.board[row * 8 + col] or '1' for col in range(8))
+        rows.append(re.sub('1+', lambda m: str(len(m.group())), text))
+    return f"{'/'.join(rows)} {'w' if state.white_to_move else 'b'} - - {state.halfmove} 1"
+
+
+class RepetitionTest(unittest.TestCase):
+    """対局で3回目になる局面と、探索中に繰り返す局面は引き分けとして評価する。"""
+
+    # 白はクイーン得。d1d2 の後の局面を繰り返しの対象にする
+    WHITE_UP = "4k3/8/8/8/8/8/8/3QK3 w - - 8 40"
+    REPEATED = "4k3/8/8/8/8/8/3Q4/4K3 b - - 9 40"
+
+    def value(self, history):
+        """REPEATED の局面を、history を経てきた対局の1手先として探索した値を返す。"""
+        ctx = engine.SearchContext({}, None, history)
+        return engine.negamax(after(self.WHITE_UP, "d1d2"), 1, -engine.INF, engine.INF, 1, ctx)
+
+    def test_third_occurrence_is_drawn(self):
+        """すでに2回現れた局面に戻ると、駒損の側から見ても引き分けになる。"""
+        self.assertEqual(self.value([self.REPEATED, self.REPEATED]), 0)
+
+    def test_second_occurrence_is_not_drawn(self):
+        """1回現れただけの局面は引き分けにしない。"""
+        self.assertNotEqual(self.value([self.REPEATED]), 0)
+
+    def test_repetition_within_search_path_is_drawn(self):
+        """探索している手順の中で同じ局面に戻ると引き分けになる。"""
+        # 指した後の局面を、探索の手順ですでに通った局面として積んでおく
+        ctx = engine.SearchContext({}, None)
+        ctx.path.add(engine.zobrist_hash(engine.parse_fen(self.REPEATED)))
+
+        self.assertEqual(
+            engine.negamax(after(self.WHITE_UP, "d1d2"), 1, -engine.INF, engine.INF, 3, ctx), 0)
+
+    def test_en_passant_square_without_capturer_is_the_same_position(self):
+        """取れるポーンが無いアンパッサン対象は、局面の違いにしない（Java の判定と同じ）。"""
+        key = lambda fen: engine.repetition_key(engine.parse_fen(fen))
+        self.assertEqual(key("4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1"), key("4k3/8/8/8/4P3/8/8/4K3 b - - 0 1"))
+        self.assertNotEqual(key("4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1"), key("4k3/8/8/8/3pP3/8/8/4K3 b - - 0 1"))
+
+    def test_winning_side_avoids_threefold(self):
+        """優勢な側は、3回目になる手を選ばない。"""
+        best = engine.best_move(self.WHITE_UP, 2)
+        repeated = to_fen(after(self.WHITE_UP, best))
+
+        self.assertNotEqual(engine.best_move(self.WHITE_UP, 2, history=[repeated, repeated]), best)
+
+    def test_losing_side_takes_threefold(self):
+        """劣勢な側は、3回目になる手で引き分けにする。"""
+        fen = "4k3/8/8/8/8/8/8/3QK3 b - - 9 40"
+        repeated = to_fen(after(fen, "e8e7"))
+
+        self.assertEqual(engine.best_move(fen, 2, history=[repeated, repeated]), "e8e7")
 
 
 if __name__ == "__main__":
