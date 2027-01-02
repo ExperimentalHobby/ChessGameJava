@@ -219,7 +219,7 @@ MVC の4層構造で設計されている。パッケージはコンポーネン
 **ゲームコントローラ層** (`com.chessgame.game`):
 - `com.chessgame.game.core.ChessGame` — 主要 API。`ChessGame.createTwoPlayerGame(name1, name2)` で生成する。主なメソッド: `makeMove()`、`getAvailableMoves()`、`undo()`。
 - `com.chessgame.game.observer.GameObserver` — オブザーバーインターフェース。盤面更新イベントを受け取るために実装する。
-- `com.chessgame.game.player.Player` / `com.chessgame.game.player.AIPlayer` — `AIPlayer` は AI 対戦相手。難易度 1（ランダム）・2（駒取り優先）・3（最善手優先＝1手読み）・4（minimax + alpha-beta + 静止探索 + 反復深化 + 置換表）の4段階。難易度1〜3は Java 実装のみで、難易度4だけが Python へサブプロセス連携で委譲する。Python が使えない場合は難易度3相当の Java 実装に自動で退避する。難易度4では `buildFen()` で盤面を FEN 化して渡す。
+- `com.chessgame.game.player.Player` / `com.chessgame.game.player.AIPlayer` — `AIPlayer` は AI 対戦相手。難易度 1（ランダム）・2（駒取り優先）・3（駒の価値で評価する alpha-beta 探索。`MaterialSearch`）・4（minimax + alpha-beta + 静止探索 + 反復深化 + 置換表）の4段階。難易度1〜3は Java 実装のみで、難易度4だけが Python へサブプロセス連携で委譲する。Python が使えない場合は難易度3相当の Java 実装に自動で退避する。難易度4では `buildFen()` で盤面を FEN 化して渡す。
 
 **AI 着手選択層** (`ai/`): Java 非依存の Python ロジック。
 - `ai/chess_ai.py` — stdin の JSON を読み、難易度4は engine に委譲して最善手を UCI で stdout に返す（難易度1〜3は Java 実装のみでここには来ない）。`command:"movegen"` で FEN の合法手列挙も担う（整合性テスト用）。
@@ -313,4 +313,4 @@ def evaluate(state):
 - オブザーバーパターン (`GameObserver`) によってゲームロジックとすべての UI 層が疎結合になっている。新しい UI 実装はこのインターフェースを実装すること。
 - **難易度4の着手選択は Python サブプロセスに委譲**している（難易度1〜3は Java 実装のみ）。「FEN ⇄ UCI 最善手」という最小限のやり取りで、依存ライブラリは追加していない（JSON は手組み、応答は単一行）。Python 連携が失敗しても Java の退避先で必ず合法手を返すため、`build.bat`（Maven 不要・Swing のみ）や Python 非導入環境を壊さない。
 - **難易度4のエンジンはルールを Python で再実装**しているため、Java ルール層との乖離が最大リスク。正しさは二重で担保する: ① `ai/test_engine_perft.py` の perft（move-gen 単独検証）、② `AiEngineParityTest`（Java の合法手集合と Python の `movegen` 出力の一致）。さらに `AIPlayer` は Python が返した UCI 手を Java の合法手リストに照合してから使うため、不正な手が指されることはない（一致しなければフォールバック）。エンジンの盤面表現を変更したら必ず perft を再実行すること。
-- AI ロジックを変更する場合、難易度1〜3は `AIPlayer` のみ、難易度4は `ai/engine.py` と `AIPlayer.selectBestMove`（Python が使えないときの退避先）を意識すること。
+- AI ロジックを変更する場合、難易度1〜3は `AIPlayer` と `MaterialSearch` のみ、難易度4は `ai/engine.py` と `AIPlayer.selectBestMove`（Python が使えないときの退避先）を意識すること。

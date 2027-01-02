@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
 
 /**
  * AIプレイヤーの実装クラス。難易度に応じた手選択ロジックを提供する。
- * 難易度1: ランダム選択、難易度2: 駒取り優先、難易度3: 素材価値最大化、
+ * 難易度1: ランダム選択、難易度2: 駒取り優先、難易度3: 駒の価値で評価する alpha-beta 探索、
  * 難易度4: minimax + alpha-beta（Python エンジン）。
  *
  * <p>難易度1〜3は Java 実装のみで動作する（Python 側に委譲しても探索の深さ・強さの差が無く、
@@ -82,6 +82,8 @@ public class AIPlayer extends Player {
     private static final long PROCESS_STARTUP_MARGIN_MILLIS = 2_000;
     /** 打ち切り後に Java 側の手を指せるよう、持ち時間に残しておく時間（ミリ秒）。 */
     private static final long FALLBACK_RESERVE_MILLIS = 200;
+    /** 持ち時間ルールがある対局で、Java の探索に使う時間の上限（ミリ秒）。 */
+    private static final long MAX_JAVA_SEARCH_MILLIS = 1_000;
 
     /**
      * 標準出力の1行目読み取りを別スレッドで実行するためのプール。
@@ -185,11 +187,11 @@ public class AIPlayer extends Player {
             if (engineMove != null) {
                 return engineMove;
             }
-            // Python エンジンが使えない場合は難易度3相当（1手読み最善）に退避する
-            return selectBestMove(availableMoves);
+            // Python エンジンが使えない場合は難易度3相当の Java 探索に退避する
+            return selectBestMove(game, availableMoves);
         }
 
-        return selectMoveWithJava(availableMoves);
+        return selectMoveWithJava(game, availableMoves);
     }
 
     /**
@@ -644,18 +646,19 @@ public class AIPlayer extends Player {
     /**
      * 難易度1〜3の着手選択。難易度に応じて Java 側で手を選ぶ。
      *
+     * @param game           現在のゲーム
      * @param availableMoves 選択候補の合法手リスト
      * @return 選択した手
      */
-    private Move selectMoveWithJava(List<Move> availableMoves) {
+    private Move selectMoveWithJava(ChessGame game, List<Move> availableMoves) {
         // difficulty 1（default）: ランダム選択
         // difficulty 2: 駒取り優先
-        // difficulty 3: 素材価値が最大になる手を選択
+        // difficulty 3: 駒の価値で先を読んで選択
         switch (difficulty) {
             case 2:
                 return selectMoveWithPreference(availableMoves);
             case 3:
-                return selectBestMove(availableMoves);
+                return selectBestMove(game, availableMoves);
             default:
                 return availableMoves.get(random.nextInt(availableMoves.size()));
         }
@@ -679,50 +682,30 @@ public class AIPlayer extends Player {
     }
 
     /**
-     * 難易度3用。素材の増え方（取る駒の価値と昇格による増分）が最大になる手を選ぶ。最大の手が複数ある
-     * （駒を取れず昇格もできない局面では全手が同点）ときは、先頭固定にせずその中からランダムに選ぶ。
-     * 先頭固定だと毎回同じ手を指して千日手を招きやすいため。
+     * 難易度3用。{@link MaterialSearch} で先を読んで選ぶ。評価が同じ手は、すぐに増える駒の価値が
+     * 大きいものを優先し、残りは先頭固定にせずランダムに選ぶ（同じ手を繰り返して千日手になりやすいため）。
      *
+     * @param game           現在のゲーム
      * @param availableMoves 選択候補の合法手リスト
      * @return 選択した手
      */
-    private Move selectBestMove(List<Move> availableMoves) {
-        List<Move> bestMoves = new ArrayList<>();
-        int bestScore = Integer.MIN_VALUE;
-
-        for (Move move : availableMoves) {
-            int score = materialGain(move);
-            if (score > bestScore) {
-                bestScore = score;
-                bestMoves.clear();
-            }
-            if (score == bestScore) {
-                bestMoves.add(move);
-            }
-        }
+    private Move selectBestMove(ChessGame game, List<Move> availableMoves) {
+        List<Move> candidates = new MaterialSearch(searchBudgetNanos(game))
+            .bestMoves(game.getBoard(), getColor(), availableMoves);
+        int bestGain = candidates.stream().mapToInt(MaterialSearch::materialGain).max().orElseThrow();
+        List<Move> bestMoves = candidates.stream()
+            .filter(m -> MaterialSearch.materialGain(m) == bestGain)
+            .toList();
         return bestMoves.get(random.nextInt(bestMoves.size()));
     }
 
-    private int materialGain(Move move) {
-        int gain = getPieceValue(move.getCapturedPieceType());
-        if (move.isPromotion()) {
-            // 昇格するポーンは盤から消えるため、昇格先の価値から差し引く
-            gain += getPieceValue(move.getPromotionPiece()) - getPieceValue(PieceType.PAWN);
+    // 持ち時間のある対局では、Python の打ち切り後に残る僅かな時間でも時間切れにならないようにする
+    private long searchBudgetNanos(ChessGame game) {
+        if (!game.hasTimeControl()) {
+            return Long.MAX_VALUE;
         }
-        return gain;
-    }
-
-    /**
-     * 指定した駒種の素材価値を返す。null の場合は 0。
-     * 価値は {@link com.chessgame.piece.model.PieceType#getMaterialValue()} に集約されている。
-     *
-     * @param pieceType 価値を調べる駒種（null 可）
-     * @return 素材価値（駒がなければ 0）
-     */
-    private int getPieceValue(PieceType pieceType) {
-        if (pieceType == null) {
-            return 0;
-        }
-        return pieceType.getMaterialValue();
+        long millis = Math.min(MAX_JAVA_SEARCH_MILLIS,
+            Math.round(game.getRemainingMillis(getColor()) * THINK_TIME_FRACTION));
+        return TimeUnit.MILLISECONDS.toNanos(millis);
     }
 }
