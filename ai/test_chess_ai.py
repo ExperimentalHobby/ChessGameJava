@@ -31,6 +31,14 @@ class MainTest(unittest.TestCase):
 
         self.assertIn(output, engine.legal_moves_uci(STARTPOS))
 
+    def test_difficulty4_passes_history_to_the_engine(self):
+        """history の局面は千日手の判定に使われ、劣勢側は3回目になる手を選ぶ。"""
+        repeated = "8/4k3/8/8/8/8/8/3QK3 w - - 10 41"
+        request = {"difficulty": 4, "depth": 2, "fen": "4k3/8/8/8/8/8/8/3QK3 b - - 9 40",
+                   "history": [repeated, repeated]}
+
+        self.assertEqual(_run(request).strip(), "e8e7")
+
     def test_difficulty4_returns_empty_line_when_no_legal_moves(self):
         # ステイルメイト局面: 合法手が無い場合は空行
         output = _run({"difficulty": 4, "depth": 2, "fen": "k7/8/8/8/8/8/5q2/7K w - - 0 1"})

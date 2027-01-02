@@ -43,6 +43,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * AIプレイヤーの実装クラス。難易度に応じた手選択ロジックを提供する。
@@ -224,7 +225,8 @@ public class AIPlayer extends Player {
         long timeout = engineTimeoutFor(game);
         String requestJson = "{\"difficulty\":4,\"depth\":" + engineDepthFor(game)
             + ",\"timeout\":" + timeout
-            + ",\"fen\":\"" + buildFen(game) + "\"}";
+            + ",\"fen\":\"" + buildFen(game) + "\""
+            + ",\"history\":" + toJsonArray(game.getRepetitionHistory()) + "}";
         for (String pythonCommand : pythonCommands()) {
             // 前の候補が失敗するまでに持ち時間が減るため、待ち時間の上限は試行のたびに計算し直す
             long remaining = game.hasTimeControl() ? game.getRemainingMillis(getColor()) : Long.MAX_VALUE;
@@ -245,6 +247,11 @@ public class AIPlayer extends Player {
             }
         }
         return null;
+    }
+
+    // FEN は引用符やバックスラッシュを含まないため、エスケープせずに並べられる
+    private static String toJsonArray(List<String> fens) {
+        return fens.stream().map(fen -> "\"" + fen + "\"").collect(Collectors.joining(",", "[", "]"));
     }
 
     /**
@@ -300,7 +307,7 @@ public class AIPlayer extends Player {
     public String buildFen(ChessGame game) {
         // ハーフムーブクロックは実際の値を渡す（50手ルールの接近をエンジンが把握できるように）。
         // フルムーブ番号は探索に影響しないため固定値（1）を渡す。
-        // 局面の出現履歴（千日手カウント）の受け渡しはプロトコル拡張が必要なため未対応
+        // 千日手の判定に使う過去の局面は、FEN とは別にリクエストの history で渡す
         return FenCodec.encode(
             game.getBoard(),
             getColor(),

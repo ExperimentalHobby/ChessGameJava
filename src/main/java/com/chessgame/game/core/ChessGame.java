@@ -63,6 +63,8 @@ public class ChessGame {
     /** 持ち時間ルールの管理（残り時間・消費・時間切れ判定）。ルールが無い対局では無効。 */
     private final GameClock clock;
     private final SanHistory sanHistory = new SanHistory();
+    /** 指した手ごとの、指す前の局面の FEN（AI の千日手判定用）。 */
+    private final List<String> previousFens = new ArrayList<>();
 
     /**
      * 指定したプレイヤーでゲームを生成する（時間管理無し）。
@@ -231,6 +233,17 @@ public class ChessGame {
     }
 
     /**
+     * 千日手で再び現れうる過去の局面を、FEN で古い順に返す。現在の局面は含まない。
+     * 最後のポーンの移動・駒取りより前の局面は二度と現れないため含めない。
+     *
+     * @return FEN の一覧（無ければ空）
+     */
+    public List<String> getRepetitionHistory() {
+        int reachable = Math.min(gameState.getHalfmoveClock(), previousFens.size());
+        return List.copyOf(previousFens.subList(previousFens.size() - reachable, previousFens.size()));
+    }
+
+    /**
      * これまでの手順を、手数番号付きの SAN 表記（例 {@code "1. e4 e5 2. Nf3"}）で返す。
      * 棋譜パネルの表示用。座標記法（{@code "e2e4"}）より一般的な表記で読みやすい。
      * 手が無ければ空文字列。
@@ -327,6 +340,7 @@ public class ChessGame {
         startingFen = null;
         gameState.resetGame();
         sanHistory.clear();
+        previousFens.clear();
         clock.reset(gameState);
         gameState.recordPosition(computePositionKey(Color.WHITE));
         notifyBoardChanged();
@@ -524,9 +538,11 @@ public class ChessGame {
         final Board boardBeforeMove = gameState.getBoard().clone();
         final List<Move> samePieceMoves = getAvailableMovesOfType(piece.getType());
         final int fullmoveNumber = getFullmoveNumber();
+        final String fenBeforeMove = toFen();
 
         executeMoveOnBoard(selectedMove, piece);
         gameState.recordMove(selectedMove);
+        previousFens.add(fenBeforeMove);
         updateHalfmoveClock(selectedMove, piece);
 
         clock.chargeMove(gameState, currentColor);
@@ -800,6 +816,7 @@ public class ChessGame {
         gameState.getMoveHistory().undoLastMove();
         // 残る手の SAN は取り消す手に左右されないため、作り直さず末尾だけ捨てる
         sanHistory.removeLast();
+        previousFens.remove(previousFens.size() - 1);
         // リプレイは対局の開始局面（fromFen 由来なら startingFen、無ければ標準初期配置）から行う。
         // 標準初期配置決め打ちだと fromFen で開始した対局の局面・手番・キャスリング権が破壊される。
         StartingPosition.applyTo(gameState, startingFen);

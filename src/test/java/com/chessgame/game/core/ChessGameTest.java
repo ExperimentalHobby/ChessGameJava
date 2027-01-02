@@ -1886,6 +1886,49 @@ public class ChessGameTest {
         assertThat(game.getSanMovetext()).isEqualTo("1. e4 e5");
     }
 
+    /** AI の千日手判定に渡す履歴には、指す前の局面が古い順に入る。 */
+    @Test
+    public void testRepetitionHistoryListsPositionsBeforeEachMove() {
+        final String start = game.toFen();
+        play("g1f3");
+        final String afterFirst = game.toFen();
+        play("g8f6");
+
+        assertThat(game.getRepetitionHistory()).containsExactly(start, afterFirst);
+    }
+
+    /** ポーンの移動や駒取りより前の局面は二度と現れないため、履歴に含めない。 */
+    @Test
+    public void testRepetitionHistoryStartsAtLastIrreversibleMove() {
+        play("g1f3", "g8f6", "e2e4");
+        assertThat(game.getRepetitionHistory()).isEmpty();
+        final String afterPawn = game.toFen();
+        play("b8c6");
+
+        assertThat(game.getRepetitionHistory()).containsExactly(afterPawn);
+    }
+
+    /** Undo した手の局面は、履歴に残らない。 */
+    @Test
+    public void testRepetitionHistoryIsShortenedByUndo() {
+        final String start = game.toFen();
+        play("g1f3", "g8f6");
+        game.undo();
+
+        assertThat(game.getRepetitionHistory()).containsExactly(start);
+    }
+
+    /** New Game の後は、前の対局の局面が残らない。 */
+    @Test
+    public void testRepetitionHistoryIsClearedByStartNewGame() {
+        play("g1f3", "g8f6");
+        game.startNewGame();
+        final String start = game.toFen();
+        play("b1c3");
+
+        assertThat(game.getRepetitionHistory()).containsExactly(start);
+    }
+
     private static ChessGame fromFen(String fen) {
         return ChessGame.fromFen(fen, Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"));
     }
