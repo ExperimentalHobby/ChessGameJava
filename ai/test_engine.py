@@ -168,15 +168,15 @@ class QuiescenceTest(unittest.TestCase):
         self.assertEqual(
             engine.quiescence(state, -engine.INF, engine.INF),
             engine.evaluate(state))
-        self.assertEqual(engine.evaluate(state), 290)
+        self.assertEqual(engine.evaluate(state), 297)
 
     def test_quiescence_finds_good_recapture(self):
-        # Qxe6 適用後（黒番）: static eval は -390 で悪そうに見えるが、
+        # Qxe6 適用後（黒番）: static eval は -397 で悪そうに見えるが、
         # 静止探索は Rxe6 の回収を発見し大幅に良い値を返す
         state = engine.parse_fen(self.HORIZON_FEN)
         after_qxe6 = engine.make_move(
             state, (engine.uci_to_idx("e4"), engine.uci_to_idx("e6"), None))
-        self.assertEqual(engine.evaluate(after_qxe6), -390)
+        self.assertEqual(engine.evaluate(after_qxe6), -397)
         self.assertGreater(
             engine.quiescence(after_qxe6, -engine.INF, engine.INF), 0)
 
@@ -420,6 +420,60 @@ class RepetitionTest(unittest.TestCase):
         repeated = to_fen(after(fen, "e8e7"))
 
         self.assertEqual(engine.best_move(fen, 2, history=[repeated, repeated]), "e8e7")
+
+
+def value_for_white(fen):
+    """白番の局面 fen の静的評価値を返す。"""
+    return engine.evaluate(engine.parse_fen(fen))
+
+
+class EndgameKingTest(unittest.TestCase):
+    """キングの評価は、盤上の駒が減るほど中央を高くする。"""
+
+    def test_endgame_king_prefers_center(self):
+        """ポーンだけの終盤では、中央のキングを隅のキングより高く評価する。"""
+        self.assertGreater(value_for_white("7k/p7/8/8/4K3/8/P7/8 w - - 0 1"),
+                           value_for_white("7k/p7/8/8/8/8/P7/6K1 w - - 0 1"))
+
+    def test_middlegame_king_prefers_shelter(self):
+        """駒が揃っている局面では、従来どおり隅に囲ったキングを高く評価する。"""
+        self.assertGreater(value_for_white("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQ1RK1 w kq - 0 1"),
+                           value_for_white("rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1R2 w kq - 0 1"))
+
+    def test_mop_up_rewards_king_near_lone_king(self):
+        """裸のキングを追うときは、自分のキングが近いほど高く評価する。"""
+        # c5 と c4 は終盤用の表の値が同じで、c5 の方が黒キング e8 に近い
+        self.assertGreater(value_for_white("4k3/8/8/2K5/8/8/8/3Q4 w - - 0 1"),
+                           value_for_white("4k3/8/8/8/2K5/8/8/3Q4 w - - 0 1"))
+
+
+class MopUpSelfPlayTest(unittest.TestCase):
+    """大駒だけで勝てる終盤は、難易度4の既定の深さで50手以内に詰ませる。"""
+
+    def assert_mates(self, fen):
+        """fen から双方をエンジンで指し、50手ルールが成立する前に詰むことを確かめる。"""
+        history = []
+        while len(history) < engine.FIFTY_MOVE_HALFMOVES:
+            state = engine.parse_fen(fen)
+            if not engine.legal_moves(state):
+                self.assertTrue(engine.in_check(state), f"ステールメイト: {fen}")
+                return
+            best = engine.best_move(fen, 3, history=history)
+            history.append(fen)
+            fen = to_fen(after(fen, best))
+        self.fail(f"50手以内に詰まない: {fen}")
+
+    def test_mates_with_rook(self):
+        """K+R 対 K を中央の配置から詰ませる。"""
+        self.assert_mates("8/8/8/4k3/8/8/8/R3K3 w - - 0 1")
+
+    def test_mates_with_queen(self):
+        """K+Q 対 K を、裸のキングが隅にいる配置から詰ませる。"""
+        self.assert_mates("7k/8/8/8/8/8/8/KQ6 w - - 0 1")
+
+    def test_black_mates_with_queen(self):
+        """黒が優勢な側でも同じように詰ませる。"""
+        self.assert_mates("3qk3/8/8/8/4K3/8/8/8 b - - 0 1")
 
 
 if __name__ == "__main__":

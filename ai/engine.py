@@ -467,14 +467,54 @@ _PST_KING = [
     20, 20, 0, 0, 0, 0, 20, 20,
     20, 30, 10, 0, 0, 10, 30, 20,
 ]
+# 終盤のキングは狙われにくくなる代わりに戦力になるため、中央ほど高くする
+_PST_KING_ENDGAME = [
+    -50, -40, -30, -20, -20, -30, -40, -50,
+    -30, -20, -10, 0, 0, -10, -20, -30,
+    -30, -10, 20, 30, 30, 20, -10, -30,
+    -30, -10, 30, 40, 40, 30, -10, -30,
+    -30, -10, 30, 40, 40, 30, -10, -30,
+    -30, -10, 20, 30, 30, 20, -10, -30,
+    -30, -30, 0, 0, 0, 0, -30, -30,
+    -50, -30, -30, -30, -30, -30, -30, -50,
+]
 PST = {'P': _PST_PAWN, 'N': _PST_KNIGHT, 'B': _PST_BISHOP,
        'R': _PST_ROOK, 'Q': _PST_QUEEN, 'K': _PST_KING}
 
+# 終盤の度合いを測る駒の重み。開始局面の合計が MAX_PHASE になる
+PHASE_WEIGHT = {'N': 1, 'B': 1, 'R': 2, 'Q': 4}
+MAX_PHASE = 24
+# 裸のキングを詰ませに行くための加点。端への追い込みを、自キングの接近より優先する
+MOP_UP_EDGE_WEIGHT = 20
+MOP_UP_KING_DISTANCE_WEIGHT = 10
+
+
+def _king_score(view, phase):
+    """キングの位置の価値を返す。view は自分側を下にしたマス、phase は終盤の度合い。"""
+    return (_PST_KING[view] * phase + _PST_KING_ENDGAME[view] * (MAX_PHASE - phase)) // MAX_PHASE
+
+
+def _mop_up_bonus(board, winner_is_white):
+    """裸のキングを追う側の加点を返す。端に追い込むほど、両キングが近いほど高い。
+
+    詰みは探索の深さより遠く、材料と位置の表だけでは手が進まないため。
+    """
+    winner_row, winner_col = divmod(board.index('K' if winner_is_white else 'k'), 8)
+    loser_row, loser_col = divmod(board.index('k' if winner_is_white else 'K'), 8)
+    from_center = max(3 - loser_row, loser_row - 4) + max(3 - loser_col, loser_col - 4)
+    king_distance = abs(winner_row - loser_row) + abs(winner_col - loser_col)
+    return MOP_UP_EDGE_WEIGHT * from_center + MOP_UP_KING_DISTANCE_WEIGHT * (14 - king_distance)
+
 
 def evaluate(state):
-    """手番側から見た局面の静的評価値を返す（正＝手番側有利）。"""
+    """手番側から見た局面の静的評価値を返す（正＝手番側有利）。
+
+    キングの位置の価値は、残っている駒の量に応じて序中盤用と終盤用の表を混ぜる。
+    """
     white_total = 0
     black_total = 0
+    phase = 0
+    white_king = black_king = None
     board = state.board
     for sq in range(64):
         p = board[sq]
@@ -482,12 +522,28 @@ def evaluate(state):
             continue
         pt = p.upper()
         value = PIECE_VALUE[pt]
-        if p.isupper():
-            white_total += value + PST[pt][sq]
+        phase += PHASE_WEIGHT.get(pt, 0)
+        # 黒駒は表を上下反転して参照する
+        view = sq if p.isupper() else (7 - (sq // 8)) * 8 + (sq % 8)
+        if pt == 'K':
+            # 混ぜる割合は全駒を数えてから決まるため、位置だけ控える
+            if p.isupper():
+                white_king = view
+            else:
+                black_king = view
         else:
-            mirror = (7 - (sq // 8)) * 8 + (sq % 8)
-            black_total += value + PST[pt][mirror]
-    score = white_total - black_total
+            value += PST[pt][view]
+        if p.isupper():
+            white_total += value
+        else:
+            black_total += value
+    phase = min(phase, MAX_PHASE)
+    score = white_total - black_total + _king_score(white_king, phase) - _king_score(black_king, phase)
+    # 合計がキングの価値だけなら裸のキング。詰ませる側にはクイーンかルークが要る
+    if black_total == PIECE_VALUE['K'] and ('Q' in board or 'R' in board):
+        score += _mop_up_bonus(board, True)
+    elif white_total == PIECE_VALUE['K'] and ('q' in board or 'r' in board):
+        score -= _mop_up_bonus(board, False)
     return score if state.white_to_move else -score
 
 
