@@ -308,17 +308,21 @@ class HalfmoveClockTest(unittest.TestCase):
     FEN = "r3k3/8/8/8/8/8/4P3/R3K3 w - - 10 30"
 
     def halfmove_after(self, uci):
+        """FEN の局面で uci の手を指した後のハーフムーブ数を返す。"""
         state = engine.parse_fen(self.FEN)
         move = next(m for m in engine.legal_moves(state) if engine.move_to_uci(m) == uci)
         return engine.make_move(state, move).halfmove
 
     def test_quiet_move_advances_clock(self):
+        """駒取りもポーンの移動もない手は、手数を1増やす。"""
         self.assertEqual(self.halfmove_after("e1d1"), 11)
 
     def test_pawn_move_resets_clock(self):
+        """ポーンの移動は、手数を0に戻す。"""
         self.assertEqual(self.halfmove_after("e2e4"), 0)
 
     def test_capture_resets_clock(self):
+        """駒取りは、手数を0に戻す。"""
         self.assertEqual(self.halfmove_after("a1a8"), 0)
 
 
@@ -326,14 +330,17 @@ class FiftyMoveRuleTest(unittest.TestCase):
     """手数が100に達した局面は、駒得があっても引き分けとして評価する。"""
 
     def test_quiet_moves_at_clock_99_are_drawn(self):
+        """100手目に達する静かな手の先は、駒得でも引き分けと評価する。"""
         # 白はクイーン得だが、取る駒もポーンも無いのでどの手でも100手目になる
         self.assertEqual(engine.search_value("4k3/8/8/8/8/8/8/3QK3 w - - 99 80", 2), 0)
 
     def test_checkmate_on_the_hundredth_halfmove_wins(self):
+        """100手目の手が詰みなら、引き分けではなく詰みと評価する。"""
         # Ra8 の詰みは100手目だが、詰みは50手ルールに優先する
         self.assertEqual(engine.search_value("6k1/5ppp/8/8/8/8/8/R5K1 w - - 99 80", 2), engine.MATE - 1)
 
     def test_transposition_table_separates_halfmove_clock(self):
+        """手数が違う局面の置換表の値を使い回さない。"""
         # 同じ盤面でも手数が違えば評価が変わるため、置換表の値を使い回してはいけない
         tt = {}
         fen = "4k3/8/8/8/8/8/8/3QK3 w - - {} 80"
@@ -343,6 +350,7 @@ class FiftyMoveRuleTest(unittest.TestCase):
         self.assertEqual(engine.negamax(late, 2, -engine.INF, engine.INF, 0, engine.SearchContext(tt, None)), 0)
 
     def test_best_move_resets_clock_when_winning(self):
+        """優勢な側は、引き分けを避けて手数を数え直す手を選ぶ。"""
         # 手数99の優勢側は、引き分けになる手ではなくポーンを進めて数え直す
         self.assertEqual(engine.best_move("4k3/8/8/8/8/8/P7/3QK3 w - - 99 80", 2)[:2], "a2")
 
