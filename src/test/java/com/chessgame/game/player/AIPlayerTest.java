@@ -866,7 +866,10 @@ public class AIPlayerTest {
         AIPlayer ai = new AIPlayer("AI", Color.WHITE, 3);
 
         for (int i = 0; i < 20; i++) {
-            assertThat(ai.selectMove(checking).getFrom()).isEqualTo(Position.of("c7"));
+            Move move = ai.selectMove(checking);
+
+            assertThat(move.getFrom()).isEqualTo(Position.of("c7"));
+            assertThat(move.getTo()).isEqualTo(Position.of("c5"));
         }
     }
 
