@@ -1805,4 +1805,96 @@ public class ChessGameTest {
         assertThat(ChessGame.fromFen("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 1", w, b).toFen()).contains(" d6 ");
         assertThat(ChessGame.fromFen("4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1", w, b).toFen()).contains(" e3 ");
     }
+
+    /** 棋譜は1手ずつ積み上げるため、Undo の後に別の手を指しても取り消した手が残らないことを確かめる。 */
+    @Test
+    public void testSanMovetextAfterUndoReplacesTakenBackMove() {
+        play("e2e4", "e7e5", "g1f3");
+        game.undo();
+        game.undo();
+        play("c7c5");
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. e4 c5");
+    }
+
+    /** 黒番から始まる対局は、最初の手まで戻して指し直しても「1...」を保つ。 */
+    @Test
+    public void testSanMovetextKeepsEllipsisAfterUndoingFirstBlackMove() {
+        game = fromFen("4k3/4p3/8/8/8/8/8/4K3 b - - 0 1");
+        play("e7e5");
+        game.undo();
+        assertThat(game.getSanMovetext()).isEmpty();
+        play("e7e6");
+
+        assertThat(game.getSanMovetext()).isEqualTo("1... e6");
+    }
+
+    /** 同じ駒種の2枚が行ける手には、移動元を付けて区別する。 */
+    @Test
+    public void testSanMovetextDisambiguatesSamePieceType() {
+        game = fromFen("4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1");
+        play("b1d2");
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. Nbd2");
+    }
+
+    /** 昇格は、選んだ駒種を表記する。 */
+    @Test
+    public void testSanMovetextShowsChosenPromotionPiece() {
+        game = fromFen("8/P6k/8/8/8/8/8/4K3 w - - 0 1");
+        assertThat(game.makeMove(Position.of("a7"), Position.of("a8"), PieceType.KNIGHT)).isTrue();
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. a8=N");
+    }
+
+    /** 両側のキャスリングは O-O と O-O-O で表記する。 */
+    @Test
+    public void testSanMovetextShowsCastling() {
+        game = fromFen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+        play("e1g1", "e8c8");
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. O-O O-O-O");
+    }
+
+    /** 詰みになる手には # を付ける。 */
+    @Test
+    public void testSanMovetextMarksCheckmate() {
+        play("f2f3", "e7e5", "g2g4", "d8h4");
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. f3 e5 2. g4 Qh4#");
+    }
+
+    /** New Game の後は、前の対局の棋譜が残らない。 */
+    @Test
+    public void testSanMovetextIsClearedByStartNewGame() {
+        play("e2e4", "e7e5");
+        game.startNewGame();
+        assertThat(game.getSanMovetext()).isEmpty();
+        play("d2d4");
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. d4");
+    }
+
+    /** 読み込んだ棋譜も、Undo で末尾から戻せる。 */
+    @Test
+    public void testSanMovetextAfterLoadingPgnAndUndo() {
+        game = ChessGame.fromPgn("1. e4 e5 2. Nf3 *",
+            Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"));
+        assertThat(game.getSanMovetext()).isEqualTo("1. e4 e5 2. Nf3");
+        game.undo();
+
+        assertThat(game.getSanMovetext()).isEqualTo("1. e4 e5");
+    }
+
+    private static ChessGame fromFen(String fen) {
+        return ChessGame.fromFen(fen, Player.human(Color.WHITE, "W"), Player.human(Color.BLACK, "B"));
+    }
+
+    // "e2e4" 形式の手を順に指す
+    private void play(String... moves) {
+        for (String move : moves) {
+            assertThat(game.makeMove(Position.of(move.substring(0, 2)), Position.of(move.substring(2))))
+                .as(move).isTrue();
+        }
+    }
 }

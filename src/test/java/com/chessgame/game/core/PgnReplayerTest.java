@@ -1,6 +1,5 @@
 package com.chessgame.game.core;
 
-import com.chessgame.board.model.Position;
 import com.chessgame.gamestate.model.GameState;
 import org.junit.jupiter.api.Test;
 
@@ -8,23 +7,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * {@link PgnReplayer} のユニットテスト。SAN の手順生成と PGN の再生を固定する。
+ * {@link PgnReplayer} のユニットテスト。PGN の再生と結果の反映を固定する。
  */
 class PgnReplayerTest {
 
     private static ChessGame newGame() {
         return ChessGame.createTwoPlayerGame("White", "Black");
-    }
-
-    @Test
-    void movetextNumbersMovesInSan() {
-        ChessGame played = newGame();
-        played.makeMove(Position.of("e2"), Position.of("e4"));
-        played.makeMove(Position.of("e7"), Position.of("e5"));
-
-        String movetext = PgnReplayer.movetext(newGame(), played.getMoveHistory().getAll());
-
-        assertThat(movetext).isEqualTo("1. e4 e5 ");
     }
 
     @Test

@@ -16,7 +16,6 @@
 
 package com.chessgame.game.core;
 
-import com.chessgame.board.model.Board;
 import com.chessgame.game.player.Player;
 import com.chessgame.gamestate.model.GameState;
 import com.chessgame.model.Color;
@@ -27,7 +26,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 対局の手順を再生して、SAN の手順生成・PGN の出力と読み込みを行う。
+ * 対局の PGN の出力と読み込みを行う。
  * 文字列そのものの組み立て・解析は {@link PgnCodec} と {@link SanCodec} が担う。
  */
 final class PgnReplayer {
@@ -39,53 +38,13 @@ final class PgnReplayer {
     }
 
     /**
-     * 記録済みの手を順にリプレイして、SAN の手順文字列（各手の後ろに空白を付けたもの）を組み立てる。
-     * SAN は手を指す前の盤面・合法手・指した後の王手/詰みの状態から決まるため、リプレイが必要になる。
-     *
-     * @param replay  開始局面にある再生用の対局（再生により状態が進む）
-     * @param history 開始局面から指された手
-     * @return SAN の手順文字列
-     * @throws IllegalStateException 手を再生できない場合
-     */
-    static String movetext(ChessGame replay, List<Move> history) {
-        StringBuilder movetext = new StringBuilder();
-        for (int i = 0; i < history.size(); i++) {
-            Move recorded = history.get(i);
-            Color mover = replay.getCurrentPlayer().getColor();
-            int fullmoveNumber = replay.getFullmoveNumber();
-            List<Move> legalMoves = replay.getAllAvailableMoves();
-            // makeMove は盤面を直接書き換えるため、SAN 生成のためにスナップショットを取っておく
-            Board boardBeforeMove = replay.getBoard().clone();
-
-            if (!apply(replay, recorded)) {
-                throw new IllegalStateException("記録済みの手を再生できません: " + recorded);
-            }
-
-            GameState.GameStatus status = replay.getGameStatus();
-            boolean isCheck = status == GameState.GameStatus.CHECK;
-            boolean isCheckmate = status == GameState.GameStatus.CHECKMATE;
-            String san = SanCodec.encode(boardBeforeMove, recorded, legalMoves, isCheck, isCheckmate);
-
-            if (mover == Color.WHITE) {
-                movetext.append(fullmoveNumber).append(". ").append(san).append(' ');
-            } else if (i == 0) {
-                // 黒番から始まる対局（FEN 読み込みで黒番スタート）
-                movetext.append(fullmoveNumber).append("... ").append(san).append(' ');
-            } else {
-                movetext.append(san).append(' ');
-            }
-        }
-        return movetext.toString();
-    }
-
-    /**
      * 対局を PGN 文字列にする。
      *
      * @param game        出力する対局
      * @param white       白プレイヤー
      * @param black       黒プレイヤー
      * @param startingFen 開始局面の FEN。標準初期配置なら null
-     * @param movetext    {@link #movetext} で組み立てた手順
+     * @param movetext    SAN の手順文字列
      * @return PGN 文字列
      */
     static String export(ChessGame game, Player white, Player black, String startingFen, String movetext) {

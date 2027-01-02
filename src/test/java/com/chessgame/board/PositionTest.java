@@ -19,6 +19,7 @@ package com.chessgame.board;
 import com.chessgame.board.model.Position;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -106,5 +107,12 @@ public class PositionTest {
         assertThat(e2).isNotEqualTo("e2");
         assertThat(e2).isNotEqualTo(null);
         assertThat(e2.toString()).isEqualTo("e2");
+    }
+
+    /** 盤面の走査のたびにオブジェクトが増えないよう、同じ座標には同じインスタンスを返す。 */
+    @Test
+    public void testOfReturnsSameInstanceForSameSquare() {
+        assertSame(Position.of(6, 4), Position.of(6, 4));
+        assertSame(Position.of(6, 4), Position.of("e2"));
     }
 }
