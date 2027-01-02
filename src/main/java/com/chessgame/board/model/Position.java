@@ -30,12 +30,18 @@ public final class Position {
     /** 盤面のサイズ（8×8）。 */
     public static final int BOARD_SIZE = 8;
 
-    private Position(int row, int col) {
-        if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
-            throw new IllegalArgumentException(
-                String.format("Position (%d, %d) is out of bounds", row, col)
-            );
+    // 不変クラスなので全マス分を使い回し、盤面の走査やコピーのたびの生成を避ける
+    private static final Position[] CACHE = createCache();
+
+    private static Position[] createCache() {
+        Position[] cache = new Position[BOARD_SIZE * BOARD_SIZE];
+        for (int i = 0; i < cache.length; i++) {
+            cache[i] = new Position(i / BOARD_SIZE, i % BOARD_SIZE);
         }
+        return cache;
+    }
+
+    private Position(int row, int col) {
         this.row = row;
         this.col = col;
     }
@@ -49,7 +55,12 @@ public final class Position {
      * @throws IllegalArgumentException 範囲外の場合
      */
     public static Position of(int row, int col) {
-        return new Position(row, col);
+        if (!isValid(row, col)) {
+            throw new IllegalArgumentException(
+                String.format("Position (%d, %d) is out of bounds", row, col)
+            );
+        }
+        return CACHE[row * BOARD_SIZE + col];
     }
 
     /**
@@ -72,7 +83,7 @@ public final class Position {
 
         int col = fileCh - 'a';
         int row = 8 - (rankCh - '0');
-        return new Position(row, col);
+        return of(row, col);
     }
 
     /**

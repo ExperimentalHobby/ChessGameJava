@@ -33,6 +33,7 @@ import com.chessgame.game.player.Player;
 import com.chessgame.game.observer.GameObserver;
 import com.chessgame.notation.rules.FenCodec;
 import com.chessgame.notation.rules.PgnCodec;
+import com.chessgame.notation.rules.SanCodec;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -61,6 +62,7 @@ public class ChessGame {
     private String startingFen;
     /** 持ち時間ルールの管理（残り時間・消費・時間切れ判定）。ルールが無い対局では無効。 */
     private final GameClock clock;
+    private final SanHistory sanHistory = new SanHistory();
 
     /**
      * 指定したプレイヤーでゲームを生成する（時間管理無し）。
@@ -236,15 +238,7 @@ public class ChessGame {
      * @return SAN の手順文字列（末尾の空白なし）
      */
     public String getSanMovetext() {
-        return buildMovetext().trim();
-    }
-
-    private String buildMovetext() {
-        // SAN の生成にはリプレイが必要なため、同じ開始局面の対局を別に用意する
-        ChessGame replay = (startingFen != null)
-            ? fromFen(startingFen, whitePlayer, blackPlayer)
-            : new ChessGame(whitePlayer, blackPlayer);
-        return PgnReplayer.movetext(replay, gameState.getMoveHistory().getAll());
+        return sanHistory.movetext().trim();
     }
 
     /**
@@ -254,7 +248,7 @@ public class ChessGame {
      * @return PGN 文字列
      */
     public String toPgn() {
-        return PgnReplayer.export(this, whitePlayer, blackPlayer, startingFen, buildMovetext());
+        return PgnReplayer.export(this, whitePlayer, blackPlayer, startingFen, sanHistory.movetext());
     }
 
     /**
@@ -332,6 +326,7 @@ public class ChessGame {
         // 残すと undo()/toPgn() が元の FEN を起点にリプレイして新規対局の手履歴と食い違う。
         startingFen = null;
         gameState.resetGame();
+        sanHistory.clear();
         clock.reset(gameState);
         gameState.recordPosition(computePositionKey(Color.WHITE));
         notifyBoardChanged();
@@ -440,6 +435,21 @@ public class ChessGame {
         return allMoves;
     }
 
+    // SAN の曖昧回避は同じ駒種の手だけで決まるため、全駒の合法手は列挙しない
+    private List<Move> getAvailableMovesOfType(PieceType type) {
+        List<Move> moves = new ArrayList<>();
+        for (int row = 0; row < 8; row++) {
+            for (int col = 0; col < 8; col++) {
+                Position pos = Position.of(row, col);
+                Piece piece = gameState.getBoard().getPieceAt(pos);
+                if (piece != null && piece.getType() == type) {
+                    moves.addAll(getAvailableMoves(pos));
+                }
+            }
+        }
+        return moves;
+    }
+
     /**
      * 指定した位置から位置へ駒を動かす。昇格が必要な場合はクイーンに自動昇格する。
      *
@@ -510,6 +520,11 @@ public class ChessGame {
             return false;
         }
 
+        // SAN は指す前の盤面と合法手で決まるため、盤面を書き換える前に控える
+        final Board boardBeforeMove = gameState.getBoard().clone();
+        final List<Move> samePieceMoves = getAvailableMovesOfType(piece.getType());
+        final int fullmoveNumber = getFullmoveNumber();
+
         executeMoveOnBoard(selectedMove, piece);
         gameState.recordMove(selectedMove);
         updateHalfmoveClock(selectedMove, piece);
@@ -522,11 +537,13 @@ public class ChessGame {
         computeGameState(nextPlayer, positionOccurrences);
         gameState.switchPlayer();
 
+        GameState.GameStatus status = gameState.getGameStatus();
+        sanHistory.add(fullmoveNumber, currentColor, SanCodec.encode(boardBeforeMove, selectedMove, samePieceMoves,
+            status == GameState.GameStatus.CHECK, status == GameState.GameStatus.CHECKMATE));
+
         // All notifications fire after the switch so getCurrentPlayer() is correct
         notifyMoveMade(selectedMove);
         notifyBoardChanged();
-
-        GameState.GameStatus status = gameState.getGameStatus();
         notifyGameStateChanged(status);
 
         if (status == GameState.GameStatus.CHECK) {
@@ -781,6 +798,8 @@ public class ChessGame {
         moves.remove(moves.size() - 1);
 
         gameState.getMoveHistory().undoLastMove();
+        // 残る手の SAN は取り消す手に左右されないため、作り直さず末尾だけ捨てる
+        sanHistory.removeLast();
         // リプレイは対局の開始局面（fromFen 由来なら startingFen、無ければ標準初期配置）から行う。
         // 標準初期配置決め打ちだと fromFen で開始した対局の局面・手番・キャスリング権が破壊される。
         StartingPosition.applyTo(gameState, startingFen);
