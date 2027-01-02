@@ -855,6 +855,21 @@ public class AIPlayerTest {
         }
     }
 
+    /**
+     * 読みの末端が王手のときは逃げる手まで読み、その先の駒得を見落とさない。
+     * クイーンで c5 を取ると、その後の王手で a8 のルークも取れる。
+     */
+    @Test
+    public void testHardSeesMaterialWonAfterCheckAtSearchHorizon() {
+        ChessGame checking = ChessGame.fromFen("r7/2Q5/8/2q4K/3k4/8/8/2R5 w - - 0 1",
+            Player.human(Color.WHITE, "White"), Player.human(Color.BLACK, "Black"));
+        AIPlayer ai = new AIPlayer("AI", Color.WHITE, 3);
+
+        for (int i = 0; i < 20; i++) {
+            assertThat(ai.selectMove(checking).getFrom()).isEqualTo(Position.of("c7"));
+        }
+    }
+
     /** 先読みは盤面のコピーで行い、対局中の盤面は変えない。 */
     @Test
     public void testHardDoesNotChangeBoardWhileSearching() {

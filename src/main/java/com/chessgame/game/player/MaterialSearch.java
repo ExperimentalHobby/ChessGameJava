@@ -41,6 +41,8 @@ import java.util.List;
 final class MaterialSearch {
 
     private static final int MAX_DEPTH = 3;
+    /** 駒取りの延長で王手から逃げる手まで読む回数の上限。王手が続いても読みが終わるようにする。 */
+    private static final int MAX_CHECK_EXTENSIONS = 2;
     private static final int MATE = 1_000_000;
     private static final int INFINITY = 2 * MATE;
 
@@ -111,16 +113,12 @@ final class MaterialSearch {
         if (System.nanoTime() >= deadlineNanos) {
             throw new Timeout();
         }
-        boolean inCheck = checkDetector.isInCheck(color, board);
-        if (depth == 0 && !inCheck) {
-            return captureSearch(board, color, enPassant, alpha, beta);
+        if (depth == 0) {
+            return captureSearch(board, color, enPassant, alpha, beta, ply, MAX_CHECK_EXTENSIONS);
         }
         List<Child> children = legalChildren(board, color, enPassant, false);
         if (children.isEmpty()) {
-            return inCheck ? -(MATE - ply) : 0;
-        }
-        if (depth == 0) {
-            return captureSearch(board, color, enPassant, alpha, beta);
+            return checkDetector.isInCheck(color, board) ? -(MATE - ply) : 0;
         }
 
         int lower = alpha;
@@ -135,17 +133,36 @@ final class MaterialSearch {
         return lower;
     }
 
-    // 取り合いの途中で評価すると「取り返される駒取り」を得と誤るため、駒取りが尽きるまで読む
-    private int captureSearch(Board board, Color color, Position enPassant, int alpha, int beta) {
+    // 取り合いの途中で評価すると「取り返される駒取り」を得と誤るため、駒取りが尽きるまで読む。
+    // 王手中は「何も指さない」ことができないため、逃げる手をすべて読んでから評価する
+    private int captureSearch(Board board, Color color, Position enPassant, int alpha, int beta,
+                              int ply, int checkExtensions) {
         if (System.nanoTime() >= deadlineNanos) {
             throw new Timeout();
         }
-        int lower = Math.max(alpha, material(board, color) - material(board, color.opposite()));
-        if (lower >= beta) {
-            return lower;
+        boolean inCheck = checkDetector.isInCheck(color, board);
+        boolean evading = inCheck && checkExtensions > 0;
+        int lower = alpha;
+        if (!evading) {
+            lower = Math.max(alpha, material(board, color) - material(board, color.opposite()));
+            if (lower >= beta) {
+                return lower;
+            }
         }
-        for (Child child : legalChildren(board, color, enPassant, true)) {
-            int score = -captureSearch(child.board(), color.opposite(), null, -beta, -lower);
+
+        List<Child> children = legalChildren(board, color, enPassant, !inCheck);
+        if (inCheck) {
+            if (children.isEmpty()) {
+                return -(MATE - ply);
+            }
+            if (!evading) {
+                children.removeIf(child -> !isTactical(child.move()));
+            }
+        }
+        int remaining = evading ? checkExtensions - 1 : checkExtensions;
+        for (Child child : children) {
+            int score = -captureSearch(child.board(), color.opposite(), enPassantAfter(board, child.move()),
+                -beta, -lower, ply + 1, remaining);
             if (score >= beta) {
                 return score;
             }
@@ -154,11 +171,15 @@ final class MaterialSearch {
         return lower;
     }
 
+    private static boolean isTactical(Move move) {
+        return move.isCapture() || move.isEnPassant() || move.isPromotion();
+    }
+
     private List<Child> legalChildren(Board board, Color color, Position enPassant, boolean tacticalOnly) {
         List<Move> moves = new ArrayList<>();
         for (Piece piece : board.getAllPieces(color)) {
             for (Move move : moveValidator.getValidMoves(piece, board, enPassant)) {
-                if (!tacticalOnly || move.isCapture() || move.isEnPassant() || move.isPromotion()) {
+                if (!tacticalOnly || isTactical(move)) {
                     moves.add(move);
                 }
             }
