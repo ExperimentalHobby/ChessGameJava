@@ -16,7 +16,6 @@
 
 package com.chessgame.javafx.ui;
 
-import com.chessgame.game.player.AIPlayer;
 import com.chessgame.game.core.ChessGame;
 import com.chessgame.game.observer.GameObserver;
 import com.chessgame.model.Color;
@@ -24,18 +23,12 @@ import com.chessgame.gamestate.model.GameState;
 import com.chessgame.move.model.Move;
 import com.chessgame.javafx.board.ChessBoardView;
 import com.chessgame.javafx.ui.dialog.GameModeDialog;
-import com.chessgame.ui.shared.AiMoveApplier;
-import com.chessgame.ui.shared.GameTimings;
-import com.chessgame.ui.shared.GameUndo;
+import com.chessgame.ui.shared.GameSession;
 import com.chessgame.ui.shared.PgnLoader;
 import com.chessgame.ui.shared.PgnPaths;
 import com.chessgame.ui.shared.dialog.GameModeSelection;
-import javafx.animation.KeyFrame;
-import javafx.animation.PauseTransition;
-import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.application.Platform;
-import javafx.concurrent.Task;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -45,7 +38,6 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
-import javafx.util.Duration;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,17 +47,14 @@ import java.nio.file.Path;
  * {@link Application} を継承して JavaFX ウィンドウを構築し、
  * {@link GameObserver} を実装してゲームイベントをUIに反映する。
  */
-public class ChessGameApp extends Application implements GameObserver {
+public class ChessGameApp extends Application implements GameObserver, GameSession.View {
     private ChessGame game;
     private ChessBoardView boardView;
     private StatusBar statusBar;
     private ControlPanel controlPanel;
     private MoveHistoryPanel moveHistoryPanel;
     private ClockPanel clockPanel;
-    private boolean isAIGame = false;
-    private PauseTransition aiDelay;
-    private Timeline clockTimeline;
-    private Task<Move> aiTask;
+    private GameSession session;
     private Stage primaryStage;
 
     @Override
@@ -79,6 +68,7 @@ public class ChessGameApp extends Application implements GameObserver {
         controlPanel = new ControlPanel();
         moveHistoryPanel = new MoveHistoryPanel(game);
         clockPanel = new ClockPanel(game);
+        session = new GameSession(this, new FxUiScheduler(), game);
 
         controlPanel.setOnNewGame(this::showGameModeDialog);
         controlPanel.setOnUndo(this::undoMove);
@@ -116,163 +106,55 @@ public class ChessGameApp extends Application implements GameObserver {
     }
 
     /**
-     * 選択されたゲームへ差し替える。旧対局の時計・AI を止めて observer を外し、新しいゲームを開始する。
+     * 選択されたゲームへ差し替えて開始する。
      *
      * @param selection ダイアログで選択された結果
      */
     private void startSelectedGame(GameModeSelection.Result selection) {
-        if (aiDelay != null) {
-            aiDelay.stop();
-        }
-        if (clockTimeline != null) {
-            clockTimeline.stop();
-        }
-        cancelPendingAiTask();
+        session.start(selection.game(), selection.aiGame());
+        boardView.resetView();
+        statusBar.resetStatus();
+        updateStatusBar();
+    }
 
+    @Override
+    public void bindGame(ChessGame newGame) {
         game.removeObserver(this);
-        game = selection.game();
-        isAIGame = selection.aiGame();
+        game = newGame;
         game.addObserver(this);
         boardView.setGame(game);
         moveHistoryPanel.setGame(game);
         clockPanel.setGame(game);
+    }
 
-        game.startNewGame();
-        boardView.resetView();
-        statusBar.resetStatus();
-        updateStatusBar();
+    @Override
+    public void refreshClock() {
         clockPanel.updateClocks();
-        controlPanel.setUndoDisabled(true);
-        startClockTimelineIfNeeded();
+    }
+
+    @Override
+    public void aiMoveApplied() {
+        boardView.updateBoardDisplay();
+    }
+
+    @Override
+    public void setUndoEnabled(boolean enabled) {
+        controlPanel.setUndoDisabled(!enabled);
+    }
+
+    @Override
+    public void setResignEnabled(boolean enabled) {
+        // JavaFX版の ControlPanel は投了ボタンを無効化しない
     }
 
     /**
-     * 持ち時間ルールが設定されている場合、残り時間表示・時間切れ検出を定期的にポーリングする
-     * タイムラインを開始する。ルール無しの対局では何もしない。
-     */
-    private void startClockTimelineIfNeeded() {
-        if (!game.hasTimeControl()) {
-            return;
-        }
-
-        clockTimeline = new Timeline(new KeyFrame(Duration.millis(GameTimings.CLOCK_TICK_MS), e -> {
-            if (game.checkTimeout()) {
-                clockTimeline.stop();
-            }
-            clockPanel.updateClocks();
-        }));
-        clockTimeline.setCycleCount(Timeline.INDEFINITE);
-        clockTimeline.play();
-    }
-
-    /**
-     * ゲーム状態変化時に AI の次の手をスケジュールすべきかを判定する。
-     * {@code ChessGameApp} は {@code Application} を継承しヘッドレスCI環境で
-     * インスタンス化できないため、判定ロジックを static メソッドとして切り出し、
-     * JavaFX Toolkit を介さず単体テストできるようにしている
-     * （{@code com.chessgame.swing.ui.SwingChessGameFrame} の同名メソッドと対をなす）。
-     */
-    static boolean shouldScheduleAiMove(boolean isAIGame, GameState.GameStatus newStatus) {
-        return isAIGame
-            && (newStatus == GameState.GameStatus.IN_PROGRESS || newStatus == GameState.GameStatus.CHECK);
-    }
-
-    /**
-     * {@link GameTimings#aiMoveDelayMs} の遅延後に AI の手の選択（バックグラウンド実行）を開始する。
-     * AI の番でない場合は何もしない。
-     */
-    private void scheduleAIMove() {
-        if (game.isGameOver()) {
-            return;
-        }
-        if (!(game.getCurrentPlayer() instanceof AIPlayer)) {
-            return;
-        }
-
-        if (aiDelay != null) {
-            aiDelay.stop();
-        }
-        cancelPendingAiTask();
-
-        // AI の手番中は Undo を無効化する（バックグラウンド思考中に Undo されると
-        // 選択結果が古い盤面向けになり不整合を起こすため、手番の間ずっと塞ぐ）
-        controlPanel.setUndoDisabled(true);
-
-        aiDelay = new PauseTransition(Duration.millis(GameTimings.aiMoveDelayMs(game.hasTimeControl())));
-        aiDelay.setOnFinished(e -> startAiTask());
-        aiDelay.play();
-    }
-
-    /**
-     * AI の手をバックグラウンドスレッドで選択する。{@code selectMove} は Python
-     * サブプロセスの起動・待機を伴うため（難易度4は最大20秒）、JavaFX Application
-     * Thread 上で同期実行するとウィンドウ全体がフリーズしてしまう。{@link Task} を
-     * 別スレッドで実行し、結果の適用は完了コールバック（FX スレッド上で実行される）で行う。
-     */
-    private void startAiTask() {
-        if (game.isGameOver()) {
-            return;
-        }
-        if (!(game.getCurrentPlayer() instanceof AIPlayer)) {
-            return;
-        }
-
-        // New Game で this.game が差し替わった場合を検知するため、開始時点の参照を保持する
-        final ChessGame gameAtStart = game;
-        final AIPlayer ai = (AIPlayer) game.getCurrentPlayer();
-
-        Task<Move> task = new Task<>() {
-            @Override
-            protected Move call() {
-                return ai.selectMove(gameAtStart);
-            }
-        };
-        task.setOnSucceeded(e -> applyAiTaskResult(task.getValue(), gameAtStart, false));
-        task.setOnCancelled(e -> applyAiTaskResult(null, gameAtStart, true));
-        task.setOnFailed(e -> applyAiTaskResult(null, gameAtStart, true));
-
-        aiTask = task;
-        Thread thread = new Thread(task, "ai-move-selector");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    /**
-     * バックグラウンドで選択された AI の手を、適用可能であれば盤面に反映する。
-     * 適用しない場合（キャンセル・New Game によるゲーム差し替え等）は、
-     * 同じゲームのままであれば無効化した Undo ボタンの状態を戻す。
-     */
-    private void applyAiTaskResult(Move move, ChessGame gameAtStart, boolean cancelled) {
-        boolean applied = AiMoveApplier.applyAiMoveIfStillValid(gameAtStart, game, move, cancelled);
-        if (applied) {
-            boardView.updateBoardDisplay();
-        } else if (game == gameAtStart) {
-            controlPanel.setUndoDisabled(game.getMoveHistory().isEmpty());
-        }
-    }
-
-    /**
-     * 思考中の AI task が残っていればキャンセルする。New Game・破棄済みゲームに
-     * 対して古い選択結果が適用されるのを防ぐために呼ぶ。
-     */
-    private void cancelPendingAiTask() {
-        if (aiTask != null) {
-            aiTask.cancel();
-            aiTask = null;
-        }
-    }
-
-    /**
-     * 直前の手を取り消す。AI 対戦中は AI の手も合わせて2手分戻す。
+     * 直前の手を取り消す。
      */
     private void undoMove() {
         if (game.getMoveHistory().isEmpty()) {
             return;
         }
-        if (aiDelay != null) {
-            aiDelay.stop();
-        }
-        GameUndo.undo(game, isAIGame);
+        session.undo();
         boardView.resetView();
         updateStatusBar();
     }
@@ -348,25 +230,9 @@ public class ChessGameApp extends Application implements GameObserver {
             return;
         }
 
-        if (aiDelay != null) {
-            aiDelay.stop();
-        }
-        if (clockTimeline != null) {
-            clockTimeline.stop();
-        }
-        cancelPendingAiTask();
-
-        game.removeObserver(this);
-        game = result.game();
-        game.addObserver(this);
-        boardView.setGame(game);
-        moveHistoryPanel.setGame(game);
-        clockPanel.setGame(game);
-        isAIGame = false;
-
+        session.load(result.game());
         boardView.resetView();
         updateStatusBar();
-        clockPanel.updateClocks();
     }
 
     /**
@@ -398,12 +264,11 @@ public class ChessGameApp extends Application implements GameObserver {
     }
 
     /**
-     * 現在の手番プレイヤー名と手数をステータスバーに反映し、Undo ボタン状態を更新する。
+     * 現在の手番プレイヤー名と手数をステータスバーに反映する。
      */
     private void updateStatusBar() {
         statusBar.updateStatus(game.getCurrentPlayer().getName() + " to move");
         statusBar.updateMoveCount(game.getMoveHistory().size());
-        controlPanel.setUndoDisabled(game.getMoveHistory().isEmpty());
     }
 
     /**
@@ -417,75 +282,57 @@ public class ChessGameApp extends Application implements GameObserver {
     }
 
     /**
-     * 手確定の通知。AI の手のスケジュールは onGameStateChanged で行うため空実装。
-     * notifyMoveMade は notifyGameStateChanged より先に発火するため、ここでスケジュールすると
-     * 直後の onGameStateChanged 側のボタン状態更新に Undo 無効化が上書きされてしまう。
+     * 手確定の通知。表示の更新は他の通知で行うため空実装。
      */
     @Override
     public void onMoveMade(Move move) {}
 
     /**
-     * ゲーム状態変化の通知。ボタン状態を更新した後、AI 対戦中なら次の手をスケジュールする。
-     * Undo 無効化（scheduleAIMove 内）を必ずボタン状態更新の後に適用するため、この順序を守る。
+     * ゲーム状態変化の通知。ステータスバーを更新する。
      *
      * @param newStatus 新しい {@link GameState.GameStatus}
      */
     @Override
     public void onGameStateChanged(GameState.GameStatus newStatus) {
         switch (newStatus) {
-            // 王手: Undo は履歴があれば有効のまま
+            // 王手
             case CHECK:
                 statusBar.setCheckStatus(game.getCurrentPlayer().getColor().toString());
-                controlPanel.setUndoDisabled(game.getMoveHistory().isEmpty());
                 break;
             // チェックメイト: 勝者は getCurrentPlayer() の反対側
             case CHECKMATE:
                 statusBar.setCheckmateStatus(game.getCurrentPlayer().getColor().opposite().toString());
-                controlPanel.setUndoDisabled(true);
                 break;
             case STALEMATE:
                 statusBar.setStalemateStatus();
-                controlPanel.setUndoDisabled(true);
                 break;
             case FIFTY_MOVE_RULE:
                 statusBar.setDrawStatus("Fifty-move rule");
-                controlPanel.setUndoDisabled(true);
                 break;
             case THREEFOLD_REPETITION:
                 statusBar.setDrawStatus("Threefold repetition");
-                controlPanel.setUndoDisabled(true);
                 break;
             case INSUFFICIENT_MATERIAL:
                 statusBar.setDrawStatus("Insufficient material");
-                controlPanel.setUndoDisabled(true);
                 break;
             case WHITE_RESIGNED:
                 statusBar.setResignStatus("Black");
-                controlPanel.setUndoDisabled(true);
                 break;
             case BLACK_RESIGNED:
                 statusBar.setResignStatus("White");
-                controlPanel.setUndoDisabled(true);
                 break;
             case WHITE_TIMEOUT:
                 statusBar.setTimeoutStatus("Black");
-                controlPanel.setUndoDisabled(true);
                 break;
             case BLACK_TIMEOUT:
                 statusBar.setTimeoutStatus("White");
-                controlPanel.setUndoDisabled(true);
                 break;
             case TIMEOUT_VS_INSUFFICIENT_MATERIAL:
                 statusBar.setDrawStatus("Timeout vs lone king");
-                controlPanel.setUndoDisabled(true);
                 break;
             default:
                 updateStatusBar();
                 break;
-        }
-
-        if (shouldScheduleAiMove(isAIGame, newStatus)) {
-            scheduleAIMove();
         }
     }
 
@@ -500,18 +347,15 @@ public class ChessGameApp extends Application implements GameObserver {
     }
 
     /**
-     * ゲーム終了の通知。時計を停止してから終了ダイアログを表示する。
+     * ゲーム終了の通知。終了ダイアログを表示する。
      *
      * @param winner 勝者の色。引き分けの場合は null
      */
     @Override
     public void onGameOver(Color winner) {
-        if (clockTimeline != null) {
-            clockTimeline.stop();
-        }
         // メッセージは通知時点の状態で確定させる（遅延実行の間に New Game 等で状態が変わっても影響しない）
         String message = winner != null ? winner + " wins!" : drawReasonMessage();
-        // 時間切れは clockTimeline の KeyFrame（アニメーション処理中）から通知されるため、
+        // 時間切れは時計の監視（Timeline の KeyFrame、アニメーション処理中）から通知されるため、
         // showAndWait を直接呼ぶと IllegalStateException になる。処理の外へ遅延させる。
         Platform.runLater(() -> showGameOverDialog(message));
     }

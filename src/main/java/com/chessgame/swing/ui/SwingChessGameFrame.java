@@ -16,7 +16,6 @@
 
 package com.chessgame.swing.ui;
 
-import com.chessgame.game.player.AIPlayer;
 import com.chessgame.game.core.ChessGame;
 import com.chessgame.game.observer.GameObserver;
 import com.chessgame.model.Color;
@@ -28,9 +27,7 @@ import com.chessgame.swing.ui.panel.StatusPanel;
 import com.chessgame.swing.ui.panel.ControlPanel;
 import com.chessgame.swing.ui.panel.MoveHistoryPanel;
 import com.chessgame.swing.ui.panel.ClockPanel;
-import com.chessgame.ui.shared.AiMoveApplier;
-import com.chessgame.ui.shared.GameTimings;
-import com.chessgame.ui.shared.GameUndo;
+import com.chessgame.ui.shared.GameSession;
 import com.chessgame.ui.shared.PgnLoader;
 import com.chessgame.ui.shared.PgnPaths;
 import com.chessgame.ui.shared.dialog.GameModeSelection;
@@ -40,8 +37,6 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
-import javax.swing.Timer;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.Toolkit;
@@ -49,7 +44,6 @@ import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutionException;
 
 
 /**
@@ -58,17 +52,14 @@ import java.util.concurrent.ExecutionException;
  * Human vs Human および Human vs AI（難易度4段階）モードを切り替えられる。
  * {@link GameObserver} を実装してゲームイベントを UI に反映する。
  */
-public final class SwingChessGameFrame extends JFrame implements GameObserver {
+public final class SwingChessGameFrame extends JFrame implements GameObserver, GameSession.View {
     private ChessGame game;
     private final SwingChessBoardPanel boardPanel;
     private final StatusPanel statusPanel;
     private final ControlPanel controlPanel;
     private final MoveHistoryPanel moveHistoryPanel;
     private final ClockPanel clockPanel;
-    private boolean isAIGame = false;
-    private Timer aiTimer;
-    private Timer clockTimer;
-    private SwingWorker<Move, Void> aiWorker;
+    private final GameSession session;
 
     /**
      * フレームを生成し、デフォルトの2人対戦ゲームを初期化する。
@@ -107,9 +98,9 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
         mainPanel.add(moveHistoryPanel, BorderLayout.WEST);
 
         setContentPane(mainPanel);
+        this.session = new GameSession(this, new SwingUiScheduler(), game);
         game.startNewGame(); // pack() 前にステータスラベルを確定させてから preferred size を計算させる
         clockPanel.updateClocks();
-        startClockTimerIfNeeded();
         pack();
         setLocationRelativeTo(null);
         // フレームが可視になってからダイアログを表示する。
@@ -120,10 +111,10 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
 
 
     /**
-     * 直前の手を取り消す。AI 対戦時はAIの手も合わせて2手戻す。
+     * 直前の手を取り消す。
      */
     private void undoMove() {
-        GameUndo.undo(game, isAIGame);
+        session.undo();
     }
 
     /**
@@ -191,26 +182,8 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
             return;
         }
 
-        if (aiTimer != null) {
-            aiTimer.stop();
-        }
-        if (clockTimer != null) {
-            clockTimer.stop();
-        }
-        cancelPendingAiWorker();
-
-        game.removeObserver(this);
-        game = result.game();
-        game.addObserver(this);
-        boardPanel.setGame(game);
-        statusPanel.setGame(game);
-        moveHistoryPanel.setGame(game);
-        clockPanel.setGame(game);
-        isAIGame = false;
-
+        session.load(result.game());
         statusPanel.updateStatus();
-        clockPanel.updateClocks();
-        updateControlButtonState(game.getGameStatus());
     }
 
     /**
@@ -240,57 +213,13 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
     public void onMoveMade(Move move) {}
 
     /**
-     * ゲーム状態変化の通知。ステータスラベルを更新し、AI 対戦時は次の手をスケジュールする。
+     * ゲーム状態変化の通知。ステータスラベルを更新する。
      *
      * @param newStatus 新しい {@link GameState.GameStatus}
      */
     @Override
     public void onGameStateChanged(GameState.GameStatus newStatus) {
         statusPanel.updateStatus();
-        updateControlButtonState(newStatus);
-        if (shouldScheduleAiMove(isAIGame, newStatus)) {
-            scheduleAIMove();
-        }
-    }
-
-    /**
-     * ゲーム状態変化時に AI の次の手をスケジュールすべきかを判定する。
-     * {@code SwingChessGameFrame} は {@code JFrame} を継承しヘッドレスCI環境で
-     * インスタンス化できないため、判定ロジックを static メソッドとして切り出し、
-     * GUI を介さず単体テストできるようにしている。
-     */
-    static boolean shouldScheduleAiMove(boolean isAIGame, GameState.GameStatus newStatus) {
-        return isAIGame
-            && (newStatus == GameState.GameStatus.IN_PROGRESS || newStatus == GameState.GameStatus.CHECK);
-    }
-
-    /**
-     * ゲーム状態に応じてコントロールボタンの有効・無効を更新する。
-     */
-    private void updateControlButtonState(GameState.GameStatus status) {
-        switch (status) {
-            case CHECK:
-                controlPanel.setUndoEnabled(true);
-                controlPanel.setResignEnabled(true);
-                break;
-            case CHECKMATE:
-            case STALEMATE:
-            case FIFTY_MOVE_RULE:
-            case THREEFOLD_REPETITION:
-            case INSUFFICIENT_MATERIAL:
-            case WHITE_RESIGNED:
-            case BLACK_RESIGNED:
-            case WHITE_TIMEOUT:
-            case BLACK_TIMEOUT:
-            case TIMEOUT_VS_INSUFFICIENT_MATERIAL:
-                controlPanel.setUndoEnabled(false);
-                controlPanel.setResignEnabled(false);
-                break;
-            default: // IN_PROGRESS
-                controlPanel.setUndoEnabled(!game.getMoveHistory().isEmpty());
-                controlPanel.setResignEnabled(true);
-                break;
-        }
     }
 
     /**
@@ -302,19 +231,12 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
     public void onCheckDetected(Color kingColor) {}
 
     /**
-     * ゲーム終了の通知。AI タイマーを止めてからダイアログを表示する。
+     * ゲーム終了の通知。ダイアログを表示する。
      *
      * @param winner 勝者の色。引き分けの場合は null
      */
     @Override
     public void onGameOver(Color winner) {
-        // AI タイマーが残っている場合は停止して誤動作を防ぐ
-        if (aiTimer != null) {
-            aiTimer.stop();
-        }
-        if (clockTimer != null) {
-            clockTimer.stop();
-        }
         // ゲーム終了ダイアログは EDT 上で表示する
         SwingUtilities.invokeLater(() -> {
             String msg = (winner != null) ? winner + " の勝ち！" : drawReasonMessage();
@@ -345,141 +267,39 @@ public final class SwingChessGameFrame extends JFrame implements GameObserver {
     }
 
     /**
-     * 選択されたゲームへ差し替える。旧対局の時計・AI を止めて observer を外し、新しいゲームを開始する。
+     * 選択されたゲームへ差し替えて開始する。
      *
      * @param selection ダイアログで選択された結果
      */
     private void startSelectedGame(GameModeSelection.Result selection) {
-        if (aiTimer != null) {
-            aiTimer.stop();
-        }
-        if (clockTimer != null) {
-            clockTimer.stop();
-        }
-        cancelPendingAiWorker();
+        session.start(selection.game(), selection.aiGame());
+        statusPanel.updateStatus();
+    }
 
+    @Override
+    public void bindGame(ChessGame newGame) {
         game.removeObserver(this);
-        game = selection.game();
-        isAIGame = selection.aiGame();
+        game = newGame;
         game.addObserver(this);
         boardPanel.setGame(game);
         statusPanel.setGame(game);
         moveHistoryPanel.setGame(game);
         clockPanel.setGame(game);
+    }
 
-        game.startNewGame();
-        statusPanel.updateStatus();
+    @Override
+    public void refreshClock() {
         clockPanel.updateClocks();
-        updateControlButtonState(game.getGameStatus());
-        startClockTimerIfNeeded();
-        scheduleAIMove();
     }
 
-    /**
-     * 持ち時間ルールが設定されている場合、残り時間表示・時間切れ検出を定期的にポーリングする
-     * タイマーを開始する。ルール無しの対局では何もしない。
-     */
-    private void startClockTimerIfNeeded() {
-        if (!game.hasTimeControl()) {
-            return;
-        }
-
-        clockTimer = new Timer(GameTimings.CLOCK_TICK_MS, e -> {
-            if (game.checkTimeout()) {
-                clockTimer.stop();
-            }
-            clockPanel.updateClocks();
-        });
-        clockTimer.start();
+    @Override
+    public void setUndoEnabled(boolean enabled) {
+        controlPanel.setUndoEnabled(enabled);
     }
 
-    /**
-     * 800ms 後に AI の手の選択（バックグラウンド実行）を開始するタイマーをスケジュールする。
-     * AI の手番でない場合やゲーム終了時は何もしない。
-     */
-    private void scheduleAIMove() {
-        if (!isAIGame) {
-            return;
-        }
-        if (game.isGameOver()) {
-            return;
-        }
-        // 現在の手番が AI でない場合（プレイヤーの番）は何もしない
-        if (!(game.getCurrentPlayer() instanceof AIPlayer)) {
-            return;
-        }
-
-        // 直前のタイマー・思考中の worker が残っている場合は必ずキャンセルしてから再スケジュール
-        if (aiTimer != null) {
-            aiTimer.stop();
-        }
-        cancelPendingAiWorker();
-
-        // AI の手番中は Undo を無効化する（バックグラウンド思考中に Undo されると
-        // 選択結果が古い盤面向けになり不整合を起こすため、手番の間ずっと塞ぐ）
-        controlPanel.setUndoEnabled(false);
-
-        // GameTimings.aiMoveDelayMs の遅延で AI の手の選択を開始する
-        aiTimer = new Timer(GameTimings.aiMoveDelayMs(game.hasTimeControl()), e -> startAiWorker());
-        aiTimer.setRepeats(false); // 1回だけ発火する（連続実行を防ぐ）
-        aiTimer.start();
-    }
-
-    /**
-     * AI の手をバックグラウンドスレッドで選択する。{@code selectMove} は Python
-     * サブプロセスの起動・待機を伴うため（難易度4は最大20秒）、EDT 上で同期実行すると
-     * ウィンドウ全体がフリーズしてしまう。SwingWorker でバックグラウンド実行し、
-     * 結果の適用（{@code done()}）のみ EDT 上で行う。
-     */
-    private void startAiWorker() {
-        if (game.isGameOver()) {
-            return;
-        }
-        if (!(game.getCurrentPlayer() instanceof AIPlayer)) {
-            return;
-        }
-
-        // New Game で this.game が差し替わった場合を検知するため、開始時点の参照を保持する
-        final ChessGame gameAtStart = game;
-        final AIPlayer ai = (AIPlayer) game.getCurrentPlayer();
-
-        aiWorker = new SwingWorker<Move, Void>() {
-            @Override
-            protected Move doInBackground() {
-                return ai.selectMove(gameAtStart);
-            }
-
-            @Override
-            protected void done() {
-                boolean cancelled = isCancelled();
-                Move move = null;
-                if (!cancelled) {
-                    try {
-                        move = get();
-                    } catch (InterruptedException | ExecutionException ex) {
-                        move = null;
-                    }
-                }
-
-                boolean applied = AiMoveApplier.applyAiMoveIfStillValid(gameAtStart, game, move, cancelled);
-                if (!applied && game == gameAtStart) {
-                    // 手を適用しない場合、思考開始時に無効化した Undo ボタンの状態を戻す
-                    updateControlButtonState(game.getGameStatus());
-                }
-            }
-        };
-        aiWorker.execute();
-    }
-
-    /**
-     * 思考中の AI worker が残っていればキャンセルする。New Game・破棄済みゲームに
-     * 対して古い選択結果が適用されるのを防ぐために呼ぶ。
-     */
-    private void cancelPendingAiWorker() {
-        if (aiWorker != null) {
-            aiWorker.cancel(true);
-            aiWorker = null;
-        }
+    @Override
+    public void setResignEnabled(boolean enabled) {
+        controlPanel.setResignEnabled(enabled);
     }
 
     /**
