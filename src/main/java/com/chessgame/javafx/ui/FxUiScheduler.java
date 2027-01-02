@@ -64,12 +64,24 @@ final class FxUiScheduler implements UiScheduler {
                 return work.get();
             }
         };
-        // キャンセルされた Task は succeeded / failed のどちらも通知しない
-        task.setOnSucceeded(e -> onSuccess.accept(task.getValue()));
-        task.setOnFailed(e -> onFailure.run());
+        // 処理が終わった後の cancel() は効かず succeeded が通知されるため、自前のフラグで打ち切る
+        AtomicBoolean cancelled = new AtomicBoolean();
+        task.setOnSucceeded(e -> {
+            if (!cancelled.get()) {
+                onSuccess.accept(task.getValue());
+            }
+        });
+        task.setOnFailed(e -> {
+            if (!cancelled.get()) {
+                onFailure.run();
+            }
+        });
         Thread thread = new Thread(task, "ai-move-selector");
         thread.setDaemon(true);
         thread.start();
-        return task::cancel;
+        return () -> {
+            cancelled.set(true);
+            task.cancel();
+        };
     }
 }
